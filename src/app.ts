@@ -194,7 +194,7 @@ export class App {
     this.meta = await this.lookupMeta(this.layout.source, this.layout.symbol);
     this.chart.setSymbol(this.symbolInfo());
     this.chart.setPeriod(getTimeframe(this.layout.timeframe)!.period);
-    this.features = createFeatures({ app: this, chart: this.chart, storage: this.storage, root: this.root, styles: chartStyles, topbar: this.topbar, shared: this.shared });
+    this.features = createFeatures({ app: this, chart: this.chart, storage: this.storage, root: this.root, styles: chartStyles, topbar: this.topbar, shared: this.shared, feeds: this.feeds });
     this.chart.setDataLoader(
       this.features.wrapLoader(createDataLoader({
         resolve: () => ({ source: getSource(this.layout.source), symbol: this.layout.symbol, timeframe: this.layout.timeframe }),
@@ -1010,7 +1010,14 @@ export class App {
     if (handle && typeof handle === 'object') Object.assign(handle, api);
   }
 
+  /** The scripts on the main chart. */
+  scriptManager(): ScriptManager | null {
+    return this.scripts;
+  }
+
   async showStrategyResults(scriptId?: string): Promise<void> {
+    // The ids this takes come from the main chart's scripts.
+    if (scriptId) this.features.focusPane(1);
     const panel = await this.loadScriptPanel();
     panel.showStrategy(scriptId);
   }
@@ -1018,9 +1025,18 @@ export class App {
   private loadScriptPanel(): Promise<ScriptPanel> {
     if (this.scriptPanel) return Promise.resolve(this.scriptPanel);
     this.scriptPanelLoading ??= import('./ui/scriptPanel').then(({ createScriptPanel }) => {
-      const panel = createScriptPanel({ manager: this.scripts!, storage: this.storage, toast: (m, k) => this.toast(m, k),
+      // The editor works on the chart the user last clicked: chart 2 in a dual layout, for example.
+      const focusedChart = () => this.features.focusedPane();
+      const panel = createScriptPanel({
+        target: {
+          manager: () => focusedChart()?.scripts() ?? this.scripts!,
+          chartNumber: () => (this.features.chartCount() > 1 ? (focusedChart()?.index ?? 1) : null),
+          onChange: (fn) => this.features.onLayoutChange(fn),
+        },
+        storage: this.storage,
+        toast: (m, k) => this.toast(m, k),
         onVisibilityChange: (open) => this.scriptsBtn.classList.toggle('active', open),
-        onShowTime: (time) => this.chart.scrollToTimestamp(time, 200),
+        onShowTime: (time) => (focusedChart()?.chart() ?? this.chart).scrollToTimestamp(time, 200),
       });
       this.root.querySelector('.workspace')?.after(panel.root);
       this.scriptPanel = panel;
@@ -1030,6 +1046,7 @@ export class App {
   }
 
   async openScriptEditor(scriptId?: string): Promise<void> {
+    if (scriptId) this.features.focusPane(1);
     const panel = await this.loadScriptPanel();
     panel.open(scriptId);
   }

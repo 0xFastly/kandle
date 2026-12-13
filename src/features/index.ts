@@ -17,6 +17,7 @@ import { LayoutManager } from '../layout/manager';
 import type { PaneHandle } from '../layout/pane';
 import { ReplayController } from '../replay/controller';
 import { SwitchingLoader } from '../replay/loader';
+import type { ScriptFeeds, ScriptManager } from '../script/manager';
 import type { ScriptRecord } from '../script/persist';
 import { applyRange, createShareControl, createSharedBanner, makeEmbedLink, makeShareLink, readRange } from '../share';
 import { parseInclude, type ChartSnapshot } from '../share/codec';
@@ -42,6 +43,8 @@ export interface FeatureApp {
   addCompare(item: CompareSymbol): Promise<{ report: CompareReport; scaled: boolean }>;
   removeCompare(item: CompareSymbol): boolean;
   clearCompare(): number;
+  /** The scripts on the main chart. */
+  scriptManager(): ScriptManager | null;
 }
 
 /** Shape of window.kandle as set up by App.exposeForAutomation (plus runScript when a script engine is present). */
@@ -64,6 +67,8 @@ export interface FeatureDeps {
   topbar: Pick<TopbarFit, 'add'>;
   /** A chart opened from a share link, shown until the user keeps it or goes back. */
   shared?: SharedView | null;
+  /** request.security data, shared by the scripts on every chart. */
+  feeds?: ScriptFeeds;
 }
 
 export interface Features {
@@ -75,6 +80,14 @@ export interface Features {
   start(): void;
   /** True while bar replay runs (a reload ends it). */
   replayActive(): boolean;
+  /** The chart the user last clicked; the main chart until the layout shows more than one. */
+  focusedPane(): PaneHandle | null;
+  /** Makes a chart the focused one. */
+  focusPane(index: number): void;
+  /** How many charts show. */
+  chartCount(): number;
+  /** Calls `fn` when the layout or the focused chart changes. Returns a function that stops it. */
+  onLayoutChange(fn: () => void): () => void;
 }
 
 const DRAWINGS_GROUP = 'drawings';
@@ -155,6 +168,8 @@ export function createFeatures(deps: FeatureDeps): Features {
   const engine = new AlertEngine(deps.storage);
   let mainPane: PaneHandle | null = null;
   let replay: ReplayController | null = null;
+  let layoutRef: LayoutManager | null = null;
+  const layoutListeners = new Set<() => void>();
 
   const theme = (): Theme => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
@@ -254,6 +269,17 @@ export function createFeatures(deps: FeatureDeps): Features {
 
     replayActive: () => replay?.active ?? false,
 
+    focusedPane: () => layoutRef?.focused() ?? mainPane,
+
+    focusPane: (index) => layoutRef?.focus(index),
+
+    chartCount: () => layoutRef?.count ?? 1,
+
+    onLayoutChange(fn) {
+      layoutListeners.add(fn);
+      return () => layoutListeners.delete(fn);
+    },
+
     start() {
       if (!loader) throw new Error('wrapLoader must be called before start');
       const switching = loader;
@@ -280,6 +306,7 @@ export function createFeatures(deps: FeatureDeps): Features {
         },
         chartStyle: () => app.chartStyle(),
         setChartStyle: (change) => app.setChartStyle(change),
+        scripts: () => app.scriptManager(),
       };
       mainPane = main;
 
@@ -300,6 +327,11 @@ export function createFeatures(deps: FeatureDeps): Features {
         styles: deps.styles,
         toast: (m, k) => app.toast(m, k),
         onLiveCandle: (pane, candle) => onPaneCandle(pane, candle),
+        feeds: deps.feeds,
+      });
+      layoutRef = layout;
+      layout.onChange(() => {
+        for (const fn of layoutListeners) fn();
       });
 
       const watchlist = createWatchlist({

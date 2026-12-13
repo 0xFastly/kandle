@@ -10,6 +10,8 @@ import { displayName } from '../data/search';
 import { TIMEFRAMES, getTimeframe, type TimeframeId } from '../data/timeframes';
 import type { Candle, SymbolMeta } from '../data/types';
 import { SwitchingLoader } from '../replay/loader';
+import { ScriptManager, type ScriptFeeds } from '../script/manager';
+import { symbolContext } from '../script/render';
 import { createKeyCover, keyGate, type KeyCover } from '../share/keyGate';
 import type { KeyValueStorage, Theme } from '../store/layout';
 import { createChartStyleControl, type ChartStyleControl } from '../ui/chartStyleMenu';
@@ -36,6 +38,8 @@ export interface PaneHandle {
   /** Chart type and price scale. */
   chartStyle(): ChartStyle;
   setChartStyle(change: Partial<ChartStyle>): ChartStyle;
+  /** The scripts on this chart, or null while the chart is not ready. */
+  scripts(): ScriptManager | null;
 }
 
 export interface SecondaryPaneDeps {
@@ -49,6 +53,8 @@ export interface SecondaryPaneDeps {
   onLiveCandle: (pane: SecondaryPane, candle: Candle) => void;
   openSymbolSearch: (pane: SecondaryPane) => void;
   toast: (message: string, kind?: 'info' | 'error') => void;
+  /** request.security data for scripts. */
+  feeds?: ScriptFeeds;
 }
 
 /**
@@ -66,6 +72,9 @@ export class SecondaryPane implements PaneHandle {
   private readonly switching: SwitchingLoader;
   private meta: SymbolMeta | null = null;
   private active: ActiveIndicator[] = [];
+  private scriptManager: ScriptManager | null = null;
+  /** False until the saved scripts are back on the chart; until then the saved list is kept next to any added meanwhile. */
+  private scriptsRestored = false;
   private disposed = false;
   private vpan: VerticalPan | null = null;
   private readonly keyCover: KeyCover = createKeyCover();
@@ -134,7 +143,12 @@ export class SecondaryPane implements PaneHandle {
   }
 
   get currentConfig(): PaneConfig {
-    return { ...this.config, indicators: this.active.map((i) => ({ name: i.name, params: [...i.params] })) };
+    const { scripts: saved, ...rest } = this.config;
+    const config: PaneConfig = { ...rest, indicators: this.active.map((i) => ({ name: i.name, params: [...i.params] })) };
+    const live = this.scriptManager?.records() ?? [];
+    const scripts = this.scriptsRestored ? live : [...(saved ?? []), ...live];
+    if (scripts.length > 0) config.scripts = scripts;
+    return config;
   }
 
   chart(): Chart {
@@ -150,6 +164,10 @@ export class SecondaryPane implements PaneHandle {
     return { source: this.config.source, symbol: this.config.symbol, timeframe: this.config.timeframe };
   }
 
+  scripts(): ScriptManager | null {
+    return this.scriptManager;
+  }
+
   indicators(): ActiveIndicator[] {
     return this.active.map((i) => ({ ...i, params: [...i.params] }));
   }
@@ -163,6 +181,7 @@ export class SecondaryPane implements PaneHandle {
     const chart = init(this.chartEl, { locale: 'en-US', styles: this.deps.theme() });
     if (!chart) throw new Error(`Chart ${this.index} failed to initialise`);
     this.chartRef = chart;
+    this.scriptManager = this.createScripts(chart);
     normaliseChartTabOrder(this.chartEl);
     this.applyTheme(this.deps.theme());
     applyPriceScale(chart, this.chartStyle().scale);
@@ -175,7 +194,23 @@ export class SecondaryPane implements PaneHandle {
     chart.setDataLoader(this.switching);
     const saved = this.config.indicators;
     for (const ind of saved) this.addIndicator(ind.name, ind.params.length ? ind.params : undefined, false);
+    this.scriptManager.restore(this.config.scripts ?? []);
+    this.scriptsRestored = true;
     this.renderHead();
+  }
+
+  /** Scripts run on this chart with its own symbol and timeframe, and are saved with the pane. */
+  private createScripts(chart: Chart): ScriptManager {
+    const manager = new ScriptManager({
+      chart: () => chart,
+      candlePaneId: CANDLE_PANE,
+      symbol: () => symbolContext(this.config.symbol, getTimeframe(this.config.timeframe)?.ms ?? 3_600_000, this.meta?.pricePrecision ?? 2, this.config.source),
+      feeds: this.deps.feeds,
+      persist: () => this.deps.onConfigChange(),
+      toast: (message, kind) => this.deps.toast(`Chart ${this.index}: ${message}`, kind),
+    });
+    manager.onChange(() => this.renderHead());
+    return manager;
   }
 
   dispose(): void {
@@ -183,6 +218,8 @@ export class SecondaryPane implements PaneHandle {
     this.offRelease();
     this.keyCover.dispose();
     this.vpan?.dispose();
+    this.scriptManager?.dispose();
+    this.scriptManager = null;
     if (this.chartRef) dispose(this.chartEl);
     this.chartRef = null;
     this.el.remove();
@@ -293,7 +330,16 @@ export class SecondaryPane implements PaneHandle {
     this.tfSelect.value = this.config.timeframe;
     const allowed = this.timeframes();
     for (const option of Array.from(this.tfSelect.options)) option.disabled = !allowed.includes(option.value as TimeframeId);
+    const scripts = this.scriptManager?.list() ?? [];
     this.chips.replaceChildren(
+      ...scripts.map((s) =>
+        h(
+          'span',
+          { class: 'mc-chip mc-chip-script', title: s.title },
+          s.shortTitle,
+          h('button', { class: 'mc-chip-x', title: `Remove ${s.shortTitle}`, 'aria-label': `Remove script ${s.shortTitle}`, onclick: () => this.scriptManager?.remove(s.id) }, '×'),
+        ),
+      ),
       ...this.active.map((ind) =>
         h(
           'span',
