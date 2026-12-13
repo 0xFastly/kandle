@@ -24,6 +24,8 @@ export interface StrategyView {
   setVisible(visible: boolean): void;
   /** Ids of the strategy scripts on the chart. */
   strategies(): string[];
+  /** Shows the strategies of another chart's scripts. */
+  setManager(next: ScriptManager): void;
 }
 
 type Tab = 'overview' | 'trades';
@@ -60,7 +62,7 @@ const tone = (v: number | null) => (v === null || v === 0 || !Number.isFinite(v)
 // ------------------------------------------------------------------ view
 
 export function createStrategyView(opts: StrategyViewOptions): StrategyView {
-  const { manager } = opts;
+  let manager = opts.manager;
   let selected = '';
   let tab: Tab = 'overview';
   let visible = false;
@@ -163,13 +165,20 @@ export function createStrategyView(opts: StrategyViewOptions): StrategyView {
   });
   overviewBtn.addEventListener('click', () => setTab('overview'));
   tradesBtn.addEventListener('click', () => setTab('trades'));
-  manager.onChange(() => {
-    refreshPicker();
-    schedule();
-  });
-  manager.onStrategyRun((id) => {
-    if (id === selected) schedule();
-  });
+  let unsubscribe: Array<() => void> = [];
+  const watch = () => {
+    for (const off of unsubscribe) off();
+    unsubscribe = [
+      manager.onChange(() => {
+        refreshPicker();
+        schedule();
+      }),
+      manager.onStrategyRun((id) => {
+        if (id === selected) schedule();
+      }),
+    ];
+  };
+  watch();
   tradesBody.addEventListener('click', (e) => {
     const row = (e.target as HTMLElement).closest('tr');
     const t = Number(row?.dataset.time);
@@ -213,6 +222,14 @@ export function createStrategyView(opts: StrategyViewOptions): StrategyView {
       }
     },
     strategies: () => strategies().map((s) => s.id),
+    setManager(next: ScriptManager) {
+      if (next === manager) return;
+      manager = next;
+      selected = '';
+      watch();
+      refreshPicker();
+      render();
+    },
   };
 }
 

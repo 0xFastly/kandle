@@ -598,7 +598,7 @@ Click **Replay**, then click a bar on the main chart. Every bar after it is hidd
 
 ## Layouts
 
-Click **Layout** to show 1 chart, 2 side by side or 4 in a grid. The first chart is the main one and uses the top bar and drawing tools. The others each have their own symbol, timeframe, chart type and indicators in a small header. Turn on sync to keep the crosshair, the timeframe or the symbol the same across charts. The layout and each chart's settings are saved in your browser.
+Click **Layout** to show 1 chart, 2 side by side or 4 in a grid. The first chart is the main one and uses the top bar and drawing tools. The others each have their own symbol, timeframe, chart type and indicators in a small header. Scripts from the script editor go on the chart you last clicked (the button says which one), and show as chips in that chart's header with a button to remove them. Turn on sync to keep the crosshair, the timeframe or the symbol the same across charts. The layout and each chart's settings are saved in your browser.
 
 ## Watchlist
 

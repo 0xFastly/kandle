@@ -178,7 +178,7 @@ export function pickShared(snapshot: ChartSnapshot, include: ShareInclude): { ch
     if (panes.some((p) => p.source === CSV_SOURCE_ID)) {
       notes.push('Another chart in the layout shows an imported CSV file, so the layout was left out.');
     } else {
-      chart.layout = { count: snapshot.layout.count, sync: { ...snapshot.layout.sync }, panes: panes.map((p) => ({ ...p, indicators: p.indicators.map((i) => ({ name: i.name, params: [...i.params] })) })) };
+      chart.layout = { count: snapshot.layout.count, sync: { ...snapshot.layout.sync }, panes: panes.map(({ scripts: _scripts, ...p }) => ({ ...p, indicators: p.indicators.map((i) => ({ name: i.name, params: [...i.params] })) })) };
     }
   }
   return { chart, notes };

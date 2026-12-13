@@ -4,6 +4,7 @@ import { cachedSymbols, getSource } from '../data/sources';
 import type { TimeframeId } from '../data/timeframes';
 import type { Candle, SymbolMeta } from '../data/types';
 import type { KeyValueStorage, Theme } from '../store/layout';
+import type { ScriptFeeds } from '../script/manager';
 import { keyGate } from '../share/keyGate';
 import { h } from '../ui/dom';
 import { createSymbolSearch } from '../ui/symbolSearch';
@@ -20,6 +21,8 @@ export interface LayoutManagerOptions {
   styles: (theme: Theme) => DeepPartial<Styles>;
   toast: (message: string, kind?: 'info' | 'error') => void;
   onLiveCandle: (pane: PaneHandle, candle: Candle) => void;
+  /** request.security data for the scripts on every chart. */
+  feeds?: ScriptFeeds;
 }
 
 export interface LayoutState {
@@ -177,6 +180,7 @@ export class LayoutManager {
           this.search.open();
         },
         toast: this.options.toast,
+        feeds: this.options.feeds,
       });
       this.panes.push(pane);
       this.grid.append(pane.el);

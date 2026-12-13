@@ -108,12 +108,24 @@ export class ScriptManager {
   private readonly runListeners = new Set<(id: string) => void>();
 
   private refreshCount = 0;
+  private readonly offFeeds: (() => void) | undefined;
 
   constructor(private readonly host: ScriptHost) {
     registerScriptIndicator();
-    host.feeds?.onChange(() => {
+    this.offFeeds = host.feeds?.onChange(() => {
       for (const item of this.items) if (item.engine.hasRequests) this.recalc(item);
     });
+  }
+
+  /**
+   * Stops listening and forgets the scripts, for a chart that is going away. The chart takes
+   * its indicators with it, so none are removed here.
+   */
+  dispose(): void {
+    this.offFeeds?.();
+    this.items = [];
+    this.listeners.clear();
+    this.runListeners.clear();
   }
 
   /** Makes the chart run a script again from its first bar. */

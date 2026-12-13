@@ -17,8 +17,17 @@ import { editorTheme, scriptLanguageSupport } from './scriptLanguage';
 import { createStrategyView, formatMoney } from './strategyView';
 import './scriptPanel.css';
 
+/** Which chart's scripts the editor works on. The panel asks again whenever `onChange` fires. */
+export interface ScriptTarget {
+  manager(): ScriptManager;
+  /** The number of the chart when the layout shows more than one, otherwise null. */
+  chartNumber(): number | null;
+  /** Calls `fn` when the layout or the focused chart changes. Returns a function that stops it. */
+  onChange(fn: () => void): () => void;
+}
+
 export interface ScriptPanelOptions {
-  manager: ScriptManager;
+  target: ScriptTarget;
   storage: KeyValueStorage;
   toast: (message: string, kind?: 'info' | 'error') => void;
   onVisibilityChange?: (open: boolean) => void;
@@ -67,7 +76,8 @@ function toDiagnostic(doc: EditorState['doc'], e: ScriptErrorInfo): Diagnostic {
 }
 
 export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
-  const { manager, storage } = opts;
+  const { storage } = opts;
+  let manager = opts.target.manager();
   const draftKey = `${APP.id}:script-draft`;
 
   const loadDraft = (): Draft => {
@@ -172,7 +182,8 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
       h('option', { value: NEW_TARGET, selected: target === NEW_TARGET }, 'New script'),
       ...scripts.map((s) => h('option', { value: s.id, selected: s.id === target }, `${s.shortTitle}${s.overlay ? '' : ' (pane)'}`)),
     );
-    runBtn.textContent = target === NEW_TARGET ? 'Add to chart' : 'Update on chart';
+    const n = opts.target.chartNumber();
+    runBtn.textContent = `${target === NEW_TARGET ? 'Add to' : 'Update on'} ${n === null ? 'chart' : `chart ${n}`}`;
   };
 
   // ------------------------------------------------------------------ editor
@@ -223,7 +234,13 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
     setMessage('');
   };
 
+  const onChart = () => {
+    const n = opts.target.chartNumber();
+    return n === null ? 'the chart' : `chart ${n}`;
+  };
+
   function run(): RunScriptResult {
+    retarget();
     const source = view.state.doc.toString();
     const started = performance.now();
     const res = target === NEW_TARGET ? manager.add(source) : manager.update(target, source);
@@ -249,12 +266,12 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
       const s = report.summary;
       const trades = `${s.totalClosedTrades} closed trade${s.totalClosedTrades === 1 ? '' : 's'}`;
       const id = target;
-      setMessage(`${info?.title ?? 'Strategy'} is on the chart: ${trades}, net profit ${formatMoney(s.netProfit)} (${formatMoney(s.netProfitPercent)}%).`, 'ok', {
+      setMessage(`${info?.title ?? 'Strategy'} is on ${onChart()}: ${trades}, net profit ${formatMoney(s.netProfit)} (${formatMoney(s.netProfitPercent)}%).`, 'ok', {
         label: 'Show results',
         run: () => panel.showStrategy(id),
       });
     } else {
-      setMessage(`${info?.title ?? 'Script'} is on the chart.`, 'ok');
+      setMessage(`${info?.title ?? 'Script'} is on ${onChart()}.`, 'ok');
     }
     status.textContent = `${ms.toFixed(1)} ms`;
     return res;
@@ -294,7 +311,23 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
     saveDraft();
     view.focus();
   });
-  manager.onChange(() => {
+  let offManager = manager.onChange(() => {
+    if (!root.hidden) refreshTargets();
+  });
+  /** Follows the focused chart: its scripts fill the list and run in its pane. */
+  function retarget(): void {
+    const next = opts.target.manager();
+    if (next === manager) return;
+    offManager();
+    manager = next;
+    offManager = manager.onChange(() => {
+      if (!root.hidden) refreshTargets();
+    });
+    strategy.setManager(manager);
+    refreshTargets();
+  }
+  opts.target.onChange(() => {
+    retarget();
     if (!root.hidden) refreshTargets();
   });
 
@@ -321,6 +354,7 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
     view,
     run,
     open(scriptId?: string) {
+      retarget();
       if (scriptId) {
         const info = manager.get(scriptId);
         if (info) {
@@ -341,6 +375,7 @@ export function createScriptPanel(opts: ScriptPanelOptions): ScriptPanel {
         height = Math.min(360, Math.max(160, window.innerHeight - 260));
         root.style.height = `${height}px`;
       }
+      retarget();
       root.hidden = false;
       refreshTargets();
       setTab('strategy');
