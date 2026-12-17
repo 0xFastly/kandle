@@ -7,8 +7,8 @@ import type { BridgeMethod } from './protocol.js';
  * arguments pass the zod schema and `prepareArgs`.
  */
 
-export const TIMEFRAMES = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'] as const;
-const TIMEFRAME_INPUTS = ['1m', '5m', '15m', '1h', '1H', '4h', '4H', '1d', '1D', '1w', '1W'] as const;
+export const TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W'] as const;
+const TIMEFRAME_INPUTS = ['1m', '5m', '15m', '30m', '1h', '1H', '4h', '4H', '1d', '1D', '1w', '1W'] as const;
 
 export const DRAWING_TYPES = [
   'trend_line',
@@ -24,7 +24,7 @@ export const DRAWING_TYPES = [
 ] as const;
 
 /** Data source ids, matching SOURCES in src/data/sources.ts. */
-export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
+export const EXCHANGES = ['binance', 'coinbase', 'bybit', 'okx', 'kraken', 'blofin', 'mexc', 'hyperliquid', 'ccxt', 'twelvedata', 'alpaca', 'polygon', 'csv'] as const;
 
 export const ALERT_CONDITIONS = ['crosses', 'crosses_up', 'crosses_down', 'touches'] as const;
 
@@ -71,11 +71,11 @@ export const schemas = {
       .max(40)
       .regex(/^[A-Za-z0-9._:/-]+$/, 'Symbols use letters, digits and . _ : / -')
       .describe('Market symbol such as BTCUSDT, ETH/USDT or BTC-USD'),
-    exchange: z.enum(EXCHANGES).optional().describe('Data source. Defaults to the chart\'s current exchange. twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
+    exchange: z.enum(EXCHANGES).optional().describe('Data source. Defaults to the chart\'s current exchange. blofin, mexc and hyperliquid are perpetual swaps from a CCXT HTTP API (ccxt is Blofin; symbols look like BTC-USDT). twelvedata, alpaca and polygon need a key saved in Kandle. csv is data the user imported from a CSV file; its symbols are the dataset names shown in symbol search.'),
     pane,
   }),
   set_timeframe: z.object({
-    timeframe: z.enum(TIMEFRAME_INPUTS).describe('Bar size: 1m, 5m, 15m, 1h, 4h, 1D or 1W'),
+    timeframe: z.enum(TIMEFRAME_INPUTS).describe('Bar size: 1m, 5m, 15m, 30m, 1h, 4h, 1D or 1W'),
     pane,
   }),
   get_candles: z.object({
@@ -384,6 +384,7 @@ export function normalizeTimeframe(value: string): (typeof TIMEFRAMES)[number] {
     '1m': '1m',
     '5m': '5m',
     '15m': '15m',
+    '30m': '30m',
     '1h': '1h',
     '1H': '1h',
     '4h': '4h',
