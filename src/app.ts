@@ -534,19 +534,52 @@ export class App {
 
   startTool(overlayName: string): void {
     this.cancelTool();
+    const position = overlayName === 'longPosition' || overlayName === 'shortPosition';
+    // Widen the margin before the first click, so placing the box does not scroll the chart.
+    this.activeTool = overlayName;
+    if (position) this.chart.setOffsetRightDistance(this.chartMargin());
     const id = this.chart.createOverlay({
       name: overlayName,
       groupId: DRAWINGS_GROUP,
       mode: this.magnet ? 'weak_magnet' : 'normal',
+      // Bar length and the visible price window size a new position. Neither is saved.
+      ...(position ? { extendData: this.positionDraft() } : {}),
       ...this.overlayHandlers(),
     });
     if (typeof id !== 'string') {
+      this.activeTool = null;
+      this.chart.setOffsetRightDistance(this.chartMargin());
       this.toast(`Drawing tool ${overlayName} is not available`, 'error');
       return;
     }
     this.pendingDrawing = id;
-    this.activeTool = overlayName;
     this.updateDrawbar();
+  }
+
+  /** Prices on screen, so a new position box fits in the pane. */
+  private positionDraft(): { barMs: number; low?: number; high?: number } {
+    const draft: { barMs: number; low?: number; high?: number } = { barMs: getTimeframe(this.layout.timeframe)?.ms ?? 60_000 };
+    const list = this.chart.getDataList();
+    const vis = this.chart.getVisibleRange();
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = Math.max(0, Math.floor(vis.from)); i < Math.min(list.length, Math.ceil(vis.to)); i++) {
+      const bar = list[i];
+      if (!bar) continue;
+      low = Math.min(low, bar.low);
+      high = Math.max(high, bar.high);
+    }
+    if (high > low) {
+      draft.low = low;
+      draft.high = high;
+    }
+    return draft;
+  }
+
+  private chartMargin(): number {
+    const margin = rightMargin(this.chart ? this.serializeDrawings() : [], 'app');
+    if (this.activeTool === 'longPosition' || this.activeTool === 'shortPosition') return Math.max(margin, rightMargin([{ name: this.activeTool }], 'app'));
+    return margin;
   }
 
   cancelTool(): void {
@@ -627,7 +660,7 @@ export class App {
   private saveDrawings(): void {
     if (this.restoringDrawings || !this.chart) return;
     const records = this.serializeDrawings();
-    this.chart.setOffsetRightDistance(rightMargin(records, 'app'));
+    this.chart.setOffsetRightDistance(this.chartMargin());
     this.store.saveDrawings(this.layout.source, this.layout.symbol, records);
   }
 
@@ -655,7 +688,7 @@ export class App {
         ...handlers,
       })),
     );
-    this.chart.setOffsetRightDistance(rightMargin(records, 'app'));
+    this.chart.setOffsetRightDistance(this.chartMargin());
   }
 
   // ---------------------------------------------------------------- theme, price, status

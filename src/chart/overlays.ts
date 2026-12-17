@@ -6,10 +6,14 @@ import {
   labelSide,
   levelLabel,
   lineFigureStyle,
+  barMsOf,
+  lockPositionEdge,
   placeLineLabels,
+  positionSpan,
   positionView,
   readExtend,
   summaryText,
+  type AnchorPoint,
   type LineLabel,
 } from './drawingStyle';
 import { DEFAULT_RECT, ZONE, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
@@ -35,6 +39,8 @@ export const DRAWING_TOOLS: readonly DrawingTool[] = [
   { overlay: 'verticalStraightLine', label: 'Vertical line', shortcut: 'KeyV', icon: svg('<path d="M12 2v20"/>') },
   { overlay: 'parallelStraightLine', label: 'Parallel channel', icon: svg('<path d="M3 16 17 4M7 20 21 8"/>') },
   { overlay: 'rectangle', label: 'Rectangle', shortcut: 'KeyB', icon: svg('<rect x="4" y="6" width="16" height="12" rx="1"/>') },
+  { overlay: 'longPosition', label: 'Long position', shortcut: 'KeyU', icon: svg('<rect x="3" y="4" width="13" height="9" fill="currentColor" opacity=".28" stroke="none"/><rect x="3" y="4" width="13" height="16" rx="1"/><path d="M3 13h13"/><path d="M19 14V7M16.8 9.2 19 7l2.2 2.2"/>') },
+  { overlay: 'shortPosition', label: 'Short position', shortcut: 'KeyD', icon: svg('<rect x="3" y="10" width="13" height="10" fill="currentColor" opacity=".28" stroke="none"/><rect x="3" y="4" width="13" height="16" rx="1"/><path d="M3 10h13"/><path d="M19 10v7M16.8 14.8 19 17l2.2-2.2"/>') },
   { overlay: 'fibRetracement', label: 'Fibonacci retracement', shortcut: 'KeyF', icon: svg('<path d="M3 5h18M3 10h18M3 14h18M3 19h18" stroke-dasharray="2 2"/><path d="M5 19 19 5"/>') },
   { overlay: 'priceRange', label: 'Price range', shortcut: 'KeyP', icon: svg('<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/><path d="M4 4h16M4 20h16" opacity=".5"/>') },
   { overlay: 'textNote', label: 'Text note', shortcut: 'KeyN', icon: svg('<path d="M6 6h12M12 6v13M9 19h6"/>') },
@@ -249,7 +255,8 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   const placeEdge = (edgeY: number, text: string, value: number, color: string) => {
     const where = labelSide(candles, start, end, value, align, band);
     const inward = edgeY <= entryC.y ? 1 : -1;
-    const y = edgeY + inward * 8 + oy;
+    // Keep the chip inside the pane so it does not sit under the price legend or off the bottom.
+    const y = Math.min(bounding.height - 18, Math.max(22, edgeY + inward * 8 + oy));
     const baseline = inward > 0 ? 'top' : 'bottom';
     if (where === 'right') figures.push(textFig(right - 8 + ox, y, text, 'right', baseline, color, ZONE.pill));
     else figures.push(textFig(left + 8 + ox, y, text, 'left', baseline, color, ZONE.pill));
@@ -263,6 +270,21 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   if (pillX + pillWidth > bounding.width - 4) pillX = Math.max(right + 8, bounding.width - pillWidth - 4);
   figures.push(textFig(pillX + ox, entryC.y + oy, summary, 'left', 'middle', ZONE.pillText, ZONE.pill));
   return figures;
+}
+
+/** One click drops a position at the cursor. Further moves while placing follow the cursor. */
+function placePosition(this: { name: string; extendData?: unknown }, params: { points: AnchorPoint[]; performPoint: AnchorPoint }): void {
+  const side = this.name === 'shortPosition' ? 'short' : 'long';
+  const ext = this.extendData;
+  const range = ext && typeof ext === 'object' ? (ext as { low?: number; high?: number }) : undefined;
+  const span = positionSpan(params.performPoint, side, barMsOf(ext), range);
+  if (!span) return;
+  params.points.splice(0, params.points.length, ...span);
+}
+
+/** Entry, target and the right edge stay draggable. The stop handle changes price only. */
+function holdPositionEdge(params: { points: AnchorPoint[]; performPointIndex: number }): void {
+  lockPositionEdge(params.points, params.performPointIndex);
 }
 
 let registered = false;
@@ -336,11 +358,14 @@ export function registerCustomOverlays(): void {
   for (const name of ['longPosition', 'shortPosition'] as const) {
     registerOverlay({
       name,
-      totalStep: 4,
+      // One click places the box. The three anchors are the entry, the target and the stop.
+      totalStep: 2,
       needDefaultPointFigure: true,
       needDefaultXAxisFigure: false,
       needDefaultYAxisFigure: false,
       createPointFigures: (params) => positionFigures(params as FigureHost),
+      performEventMoveForDrawing: placePosition,
+      performEventPressedMove: holdPositionEdge,
     });
   }
 

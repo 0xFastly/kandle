@@ -4,13 +4,20 @@ import {
   EMBED_RIGHT_MARGIN,
   POSITION_RIGHT_MARGIN,
   RANGE_PAD,
+  barMsOf,
   cappedMargin,
   chartFontPatch,
   fitPriceRange,
+  fittedRisk,
   formatPrice,
   labelSide,
   levelLabel,
+  lockPositionEdge,
   placeLineLabels,
+  POSITION_REWARD_R,
+  POSITION_RISK_FRACTION,
+  POSITION_SPAN_BARS,
+  positionSpan,
   positionView,
   rightMargin,
   summaryText,
@@ -150,6 +157,53 @@ describe('embed price range and margin', () => {
     expect(rightMargin([{ name: 'shortPosition' }], 'app')).toBe(POSITION_RIGHT_MARGIN);
     expect(cappedMargin(255, 400)).toBeLessThan(255);
     expect(cappedMargin(210, 0)).toBe(210);
+  });
+});
+
+describe('placing a position from the toolbar', () => {
+  it('drops a long box at the click, 24 bars wide, with the target twice the stop', () => {
+    const span = positionSpan({ timestamp: 1_000, dataIndex: 10, value: 100 }, 'long', 60_000);
+    expect(span).toEqual([
+      { timestamp: 1_000, dataIndex: 10, value: 100 },
+      { timestamp: 1_000 + 60_000 * POSITION_SPAN_BARS, dataIndex: 10 + POSITION_SPAN_BARS, value: 100 * (1 + POSITION_RISK_FRACTION * POSITION_REWARD_R) },
+      { timestamp: 1_000 + 60_000 * POSITION_SPAN_BARS, dataIndex: 10 + POSITION_SPAN_BARS, value: 100 * (1 - POSITION_RISK_FRACTION) },
+    ]);
+  });
+
+  it('mirrors the zones for a short and falls back when the bar length is missing', () => {
+    const span = positionSpan({ timestamp: 5_000, value: 50 }, 'short', Number.NaN);
+    expect(span?.[1].value).toBe(50 * (1 - POSITION_RISK_FRACTION * POSITION_REWARD_R));
+    expect(span?.[2].value).toBe(50 * (1 + POSITION_RISK_FRACTION));
+    expect(span?.[1].timestamp).toBe(5_000 + 60_000 * POSITION_SPAN_BARS);
+    expect(span?.[1].dataIndex).toBeUndefined();
+    expect(positionSpan({ value: 10 }, 'long', 60_000)).toBeNull();
+    const fitted = positionSpan({ timestamp: 0, value: 100 }, 'long', 60_000, { low: 90, high: 110 });
+    const target = fitted?.[1]?.value ?? 0;
+    const stop = fitted?.[2]?.value ?? 0;
+    expect(target).toBeLessThanOrEqual(110 - 20 * 0.08);
+    expect(stop).toBeGreaterThanOrEqual(90 + 20 * 0.08);
+    expect((target - 100) / (100 - stop)).toBeCloseTo(POSITION_REWARD_R, 5);
+    expect(fittedRisk(100, 90, 110, 'short')).toBeCloseTo(fittedRisk(100, 90, 110, 'long'), 8);
+    expect(barMsOf({ barMs: 300_000 })).toBe(300_000);
+    expect(barMsOf({})).toBe(60_000);
+  });
+
+  it('keeps the stop on the right edge when the target or the stop is dragged', () => {
+    const points = [
+      { timestamp: 1, dataIndex: 1, value: 10 },
+      { timestamp: 8, dataIndex: 8, value: 12 },
+      { timestamp: 4, dataIndex: 4, value: 9 },
+    ];
+    lockPositionEdge(points, 2);
+    expect(points[2]).toEqual({ timestamp: 8, dataIndex: 8, value: 9 });
+    points[1].timestamp = 12;
+    points[1].dataIndex = 12;
+    lockPositionEdge(points, 1);
+    expect(points[2].timestamp).toBe(12);
+    expect(points[2].dataIndex).toBe(12);
+    expect(points[0].timestamp).toBe(1);
+    lockPositionEdge(points, 0);
+    expect(points[0].timestamp).toBe(1);
   });
 });
 
