@@ -235,7 +235,7 @@ Keys stay in your browser and only go to that provider's API.
 - Chart types: candles, hollow candles, bars (OHLC), line, area and Heikin Ashi, with a normal, logarithmic or percent price scale. Each chart in a layout keeps its own. Heikin Ashi only changes how bars are drawn: indicators, scripts, backtests, alerts and the agent tools keep using the real prices, and the legend shows the Heikin Ashi values on their own line.
 - 36 indicators, with as many on the chart as you like: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator and more. Every parameter can be edited.
 - Ichimoku Cloud with the cloud drawn ahead of the last candle, and a volume profile of the bars on screen that marks the point of control and the value area. The profile updates as you scroll and zoom.
-- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices. A drawing can carry a colour, fill, dash and label. Rectangles can be shaded zones, and a long or short position box shows the profit zone, the risk zone and the reward-to-risk ratio. See [Styled drawings](#styled-drawings).
+- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, long position, short position, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices. A drawing can carry a colour, fill, dash and label. Rectangles can be shaded zones. Long position and short position drop a box on one click, with handles for the entry, target, stop and width. See [Styled drawings](#styled-drawings).
 - Your symbol, timeframe, chart type, price scale, theme, indicators, and drawings (saved per symbol) come back when you reload.
 - Dark and light themes.
 - Keyboard shortcuts for most actions. Press `?` in the app to see them all.
@@ -272,6 +272,8 @@ Keys stay in your browser and only go to that provider's API.
 | `Alt+H` | Horizontal line |
 | `Alt+V` | Vertical line |
 | `Alt+B` | Rectangle |
+| `Alt+U` | Long position |
+| `Alt+D` | Short position |
 | `Alt+F` | Fibonacci retracement |
 | `Alt+P` | Price range |
 | `Alt+N` | Text note |
@@ -686,6 +688,8 @@ A shaded zone is a rectangle. `fc` is the fill, `c` is the border, and the text 
 ```json
 ["rectangle", [1710000000000, 45790, 1710003600000, 45951], "5m Bull FVG 45,790-45,951", { "c": "#14b8a6", "fc": "rgba(20, 184, 166, 0.18)" }]
 ```
+
+**Long position** (`Alt+U`) and **Short position** (`Alt+D`) are on the drawing toolbar. One click drops the box: the click is the entry at the left edge, the box runs 24 bars to the right, and the target is twice as far from the entry as the stop (2R). Drag the entry handle to move the entry or the left edge, the target handle to move the target or the right edge, and the stop handle to change the stop price. Drag the box itself to move it. Select it and press Delete to remove it. It is saved with the symbol and travels in a share link like any other drawing.
 
 `longPosition` and `shortPosition` take three points: the entry (`start time`, `entry price`), the final target (`end time`, `target price`) and the stop (`end time`, `stop price`). The green zone runs from the entry to the final target and the red zone from the entry to the stop. Each step and the final target is labelled with its price, the percent move and the multiple of the stop distance. The stop is -1.00R. A summary sits in the right margin: `label · entry · R:R`, using the final target. One intermediate step makes the final target TP2:
 

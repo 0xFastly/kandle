@@ -388,6 +388,80 @@ export function levelLabel(name: string, price: string, pct: number, r: number, 
   return `${name}: ${price} (${move})`;
 }
 
+/** Bars a newly clicked position box extends to the right of the entry. */
+export const POSITION_SPAN_BARS = 24;
+/** Stop distance as a fraction of the entry price. The target is twice that, so a new box is 2R. */
+export const POSITION_RISK_FRACTION = 0.01;
+export const POSITION_REWARD_R = 2;
+
+export interface AnchorPoint {
+  timestamp?: number;
+  dataIndex?: number;
+  value?: number;
+}
+
+/** Bar length carried on a position while it is being placed. Not stored in a share link. */
+export function barMsOf(extendData: unknown): number {
+  if (extendData && typeof extendData === 'object' && 'barMs' in extendData) {
+    const ms = (extendData as { barMs?: unknown }).barMs;
+    if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) return ms;
+  }
+  return 60_000;
+}
+
+/**
+ * A position placed with one click. The click is the entry at the left edge. The box runs
+ * `POSITION_SPAN_BARS` to the right. A long targets above the entry and stops below it; a short
+ * is the mirror. The target is two times as far as the stop.
+ */
+/**
+ * Stop distance that keeps both the stop and the 2R target inside the visible price window.
+ * Without a window, the stop is 1% of the entry.
+ */
+export function fittedRisk(entry: number, low: number, high: number, side: 'long' | 'short'): number {
+  const fallback = Math.abs(entry) * POSITION_RISK_FRACTION;
+  if (!Number.isFinite(entry) || entry === 0 || !(high > low)) return fallback;
+  const pad = (high - low) * 0.08;
+  const above = high - pad - entry;
+  const below = entry - (low + pad);
+  const stopRoom = side === 'long' ? below : above;
+  const targetRoom = side === 'long' ? above : below;
+  const risk = Math.min(stopRoom, targetRoom / POSITION_REWARD_R);
+  if (!(risk > 0)) return Math.min(fallback, (high - low) * 0.04);
+  return risk;
+}
+
+export function positionSpan(anchor: AnchorPoint, side: 'long' | 'short', barMs: number, range?: { low?: number; high?: number }): [AnchorPoint, AnchorPoint, AnchorPoint] | null {
+  const entry = anchor.value;
+  const start = anchor.timestamp;
+  if (entry === undefined || start === undefined || !Number.isFinite(entry) || !Number.isFinite(start) || entry === 0) return null;
+  const step = Number.isFinite(barMs) && barMs > 0 ? barMs : 60_000;
+  const risk = range && Number.isFinite(range.low) && Number.isFinite(range.high) ? fittedRisk(entry, range.low as number, range.high as number, side) : Math.abs(entry) * POSITION_RISK_FRACTION;
+  const reward = risk * POSITION_REWARD_R;
+  const target = side === 'long' ? entry + reward : entry - reward;
+  const stop = side === 'long' ? entry - risk : entry + risk;
+  const end = start + step * POSITION_SPAN_BARS;
+  const endIndex = anchor.dataIndex !== undefined && Number.isFinite(anchor.dataIndex) ? anchor.dataIndex + POSITION_SPAN_BARS : undefined;
+  const right: AnchorPoint = { timestamp: end, ...(endIndex !== undefined ? { dataIndex: endIndex } : {}) };
+  return [
+    { timestamp: start, ...(anchor.dataIndex !== undefined && Number.isFinite(anchor.dataIndex) ? { dataIndex: anchor.dataIndex } : {}), value: entry },
+    { ...right, value: target },
+    { ...right, value: stop },
+  ];
+}
+
+/**
+ * Keeps the stop on the box's right edge. Dragging the target moves that edge. Dragging the
+ * stop changes its price only.
+ */
+export function lockPositionEdge(points: AnchorPoint[], movedIndex: number): void {
+  const target = points[1];
+  const stop = points[2];
+  if (!target || !stop || (movedIndex !== 1 && movedIndex !== 2)) return;
+  stop.timestamp = target.timestamp;
+  if (target.dataIndex !== undefined) stop.dataIndex = target.dataIndex;
+}
+
 /** `BTC-1217SC LONG · 46,010 · R:R 4.76`. */
 export function summaryText(caption: string, side: 'long' | 'short', entry: string, rr: number): string {
   const name = caption.trim() || (side === 'long' ? 'LONG' : 'SHORT');
