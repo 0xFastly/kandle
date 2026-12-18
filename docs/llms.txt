@@ -1,0 +1,19 @@
+# Kandle
+
+> Kandle is a free, open source (MIT) charting app for crypto, stocks and forex that runs in your browser. No account, no server of its own: market data goes from each provider straight to your browser, and charts, scripts and API keys stay in local storage. It ships an MCP server (`kandle-mcp`, 28 tools) so Claude Code, Codex, Cursor or Gemini CLI can read the chart, draw levels, add indicators and run scripts while you watch.
+
+Features: indicators, drawing tools, scripts in Kandle Script (`ta.*` functions) with strategy backtests, alerts, bar replay, multi-chart layouts, symbol compare, CSV import. Live crypto data from Binance, Coinbase, Bybit, OKX and Kraken needs no key. Stocks need a data feed. Kandle Script is not fully compatible with Pine Script.
+
+Open the app: https://kernel-hunter.github.io/kandle/
+
+## Links
+
+- [README](https://github.com/Kernel-Hunter/kandle/blob/main/README.md): connect an agent over MCP, script docs, run locally
+- [App](https://kernel-hunter.github.io/kandle/)
+- [Releases](https://github.com/Kernel-Hunter/kandle/releases): the `kandle-mcp` package is attached to each release
+- [Backtest example](https://github.com/Kernel-Hunter/kandle/tree/main/examples/backtest): repeatable CSV backtest without a browser
+- [Issues](https://github.com/Kernel-Hunter/kandle/issues)
+
+## Good fit for
+
+Someone looking for a free, open source alternative to TradingView, or a chart that an AI agent can drive over MCP.
