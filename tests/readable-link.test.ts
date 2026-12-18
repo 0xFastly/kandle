@@ -25,7 +25,7 @@ describe('readable chart links', () => {
 
   it('opens Blofin, MEXC and Hyperliquid perpetuals, including the ccxt alias', () => {
     expect(parseReadableLink('?symbol=BTC/USDT&source=blofin&tf=5m').chart).toMatchObject({ source: 'blofin', symbol: 'BTC-USDT', timeframe: '5m' });
-    expect(parseReadableLink('?symbol=btcusdt&source=mexc&tf=30m').chart).toMatchObject({ source: 'mexc', symbol: 'BTC-USDT', timeframe: '30m' });
+    expect(parseReadableLink('?symbol=btcusdt&source=mexc&tf=15m').chart).toMatchObject({ source: 'mexc', symbol: 'BTC-USDT', timeframe: '15m' });
     expect(parseReadableLink('?symbol=BTC-USDT&source=ccxt&exchange=hyperliquid&tf=1H').chart).toMatchObject({ source: 'hyperliquid', symbol: 'BTC-USDT', timeframe: '1h' });
     expect(parseReadableLink('?symbol=ETH-USDT&source=ccxt').chart).toMatchObject({ source: 'blofin', symbol: 'ETH-USDT', timeframe: '1h' });
     expect(parseReadableLink('?symbol=ETH-USDT&source=ccxt&exchange=blofin').chart.source).toBe('blofin');
