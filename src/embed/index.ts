@@ -18,7 +18,7 @@ import { cappedMargin, drawingExtend, drawingPriceLevels, fitPriceRange, rightMa
 import { registerCustomOverlays } from '../chart/overlays';
 import { ensureZoneFills } from '../chart/zoneFill';
 import { displayName } from '../data/search';
-import { SOURCES, getSource } from '../data/sources';
+import { findSource, getSource } from '../data/sources';
 import { getTimeframe } from '../data/timeframes';
 import type { Candle, SymbolMeta } from '../data/types';
 import { gridShape } from '../layout/config';
@@ -114,12 +114,15 @@ async function mountPane(cell: HTMLElement, spec: EmbedPane, hooks: PaneHooks): 
     if (pane === 'sub' && created) chart.setPaneOptions({ id: created.paneId, height: subHeight });
   }
   // Keyless sources only, like the chart itself: an embed never uses an API key.
-  const compare = spec.compare.filter((c) => SOURCES.some((s) => s.id === c.source && !s.auth && !s.local));
+  const compare = spec.compare.filter((c) => {
+    const source = findSource(c.source);
+    return !!source && !source.auth && !source.local;
+  });
   if (compare.length > 0) {
     new CompareController({
       chart: () => chart,
       paneId: CANDLE_PANE,
-      feeds: new SeriesFeeds({ source: (id) => SOURCES.find((s) => s.id === id) }),
+      feeds: new SeriesFeeds({ source: (id) => findSource(id) }),
       timeframe: () => spec.timeframe,
     }).restore(compare);
   }

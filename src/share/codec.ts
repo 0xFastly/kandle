@@ -26,7 +26,7 @@ import { getIndicatorDef } from '../chart/indicators';
 import { cloneStyle, looksLikeStyle, parseDrawingStyle, POSITION_OVERLAYS, styleWire } from '../chart/drawingStyle';
 import { DRAWING_TOOLS } from '../chart/overlays';
 import { CSV_SOURCE_ID } from '../data/csv';
-import { SOURCES } from '../data/sources';
+import { findSource } from '../data/sources';
 import { isTimeframeId, type TimeframeId } from '../data/timeframes';
 import { isChartCount, type ChartCount, type MultiChartConfig, type PaneConfig, type SyncOptions } from '../layout/config';
 import type { InputValue } from '../script/compiler';
@@ -154,7 +154,10 @@ export const COMPARE_KEYED_NOTE = 'Compared symbols from sources that need an AP
  * imported files are only in the sender's browser.
  */
 function shareableCompare(list: readonly CompareSymbol[]): CompareSymbol[] {
-  return list.filter((c) => c.source !== CSV_SOURCE_ID && SOURCES.some((s) => s.id === c.source && !s.auth)).map((c) => ({ ...c }));
+  return list.filter((c) => {
+    const source = findSource(c.source);
+    return !!source && !source.auth && source.id !== CSV_SOURCE_ID;
+  }).map((c) => ({ ...c }));
 }
 
 /** Picks what goes into a link. Throws ShareError for a CSV chart; `notes` say what was left out. */
@@ -271,7 +274,7 @@ function text(v: unknown, what: string, max: number): string {
 
 function market(sourceRaw: unknown, symbolRaw: unknown, tfRaw: unknown, where: string): { source: string; symbol: string; timeframe: TimeframeId } {
   if (sourceRaw === CSV_SOURCE_ID) throw new ShareError(CSV_NOTE);
-  if (typeof sourceRaw !== 'string' || !SOURCES.some((s) => s.id === sourceRaw)) fail(`${where} has an unknown data source`);
+  if (typeof sourceRaw !== 'string' || !findSource(sourceRaw)) fail(`${where} has an unknown data source`);
   if (typeof symbolRaw !== 'string' || !SYMBOL.test(symbolRaw)) fail(`${where} has an invalid symbol`);
   if (!isTimeframeId(tfRaw)) fail(`${where} has an unknown timeframe`);
   return { source: sourceRaw, symbol: symbolRaw, timeframe: tfRaw };
@@ -298,11 +301,11 @@ function compare(raw: unknown, notes: Set<string>): CompareSymbol[] {
   for (const item of list(raw, 'compared symbols', MAX_COMPARE)) {
     const row = list(item, 'compared symbol fields', 2);
     if (typeof row[1] !== 'string' || !SYMBOL.test(row[1])) fail('a compared symbol is invalid');
-    if (typeof row[0] !== 'string' || !SOURCES.some((s) => s.id === row[0])) {
+    if (typeof row[0] !== 'string' || !findSource(row[0])) {
       notes.add('Some compared symbols from sources this version does not have were left out.');
       continue;
     }
-    const source = SOURCES.find((s) => s.id === row[0])!;
+    const source = findSource(row[0])!;
     // Links never carry these; one that does was edited, and must not load with the viewer's key.
     if (source.auth || source.id === CSV_SOURCE_ID) {
       notes.add(COMPARE_KEYED_NOTE);
