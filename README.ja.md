@@ -52,7 +52,7 @@ Claude Code の場合:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz \
   kandle-mcp
 ```
 
@@ -68,7 +68,7 @@ claude mcp add kandle -- npx -y \
 
 **Claude Desktop**
 
-[kandle-mcp-0.19.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.mcpb) をダウンロードして開くと、サーバーがインストールされます。
+[kandle-mcp-0.23.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.mcpb) をダウンロードして開くと、サーバーがインストールされます。
 
 **Codex**
 
@@ -77,7 +77,7 @@ claude mcp add kandle -- npx -y \
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor と Gemini CLI**
@@ -89,7 +89,7 @@ Cursor は `~/.cursor/mcp.json`(プロジェクト内の `.cursor/mcp.json` で�
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
     }
   }
 }
@@ -127,7 +127,7 @@ Kandle は [MCP Registry](https://registry.modelcontextprotocol.io/) に `io.git
 - 米国および世界の株式、ETF、為替を、Twelve Data、Alpaca、Polygon から、自分の無料 API キーで取得できます。[データソース](README.md#data-sources)を参照してください。
 - CSV ファイルから、自分の OHLCV データを読み込めます。データはブラウザに保存されます。[CSV のインポート](#csv-のインポート)を参照してください。
 - 選んだソースの銘柄検索。Crypto、Stock、ETF、Forex、Index、CSV のバッジが付きます。
-- 時間足は 1m、5m、15m、1H、4H、1D、1W です。左へスクロールすると過去の履歴を読み込みます。
+- 時間足は 1m、5m、15m、30m、1H、4H、1D、1W です。左へスクロールすると過去の履歴を読み込みます。
 - チャートを上下にドラッグすると、価格スケールを変えずに動かせます。価格軸をダブルクリックすると自動レンジに戻ります。
 - チャートタイプはローソク足、中空ローソク足、バー(OHLC)、ライン、エリア、平均足で、価格スケールは通常、対数、パーセントから選べます。レイアウト内の各チャートがそれぞれ設定を持ちます。平均足は描画方法を変えるだけです。インジケーター、スクリプト、バックテスト、アラート、エージェントのツールは実際の価格を使い続け、凡例には平均足の値が別の行で表示されます。
 - 36 種類のインジケーターを、好きな数だけチャートに表示できます。MA、EMA、SMA、WMA、HMA、ボリンジャーバンド、ドンチャンチャネル、VWAP、スーパートレンド、パラボリック SAR、一目均衡表、ボリュームプロファイル、出来高、MACD、RSI、ストキャスティクス RSI、KDJ、ATR、OBV、CCI、DMI/ADX、Williams %R、ROC、モメンタム、TRIX、オーサムオシレーターなどがあります。すべてのパラメーターを編集できます。

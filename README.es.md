@@ -52,7 +52,7 @@ Para Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ Los demás agentes están más abajo. Después pide algo como “marca el últim
 
 El código se guarda en tu navegador y en `~/.kandle/bridge-token`, así que solo tienes que emparejar una vez. Funciona con la [app alojada](https://kernel-hunter.github.io/kandle/) y con una copia que ejecutes tú mismo. Con la app alojada, tu navegador puede preguntar si la página puede acceder a dispositivos de tu red local; permítelo para que la página pueda comunicarse con `kandle-mcp` en `127.0.0.1`.
 
-**Claude Desktop.** Descarga [kandle-mcp-0.19.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.mcpb) y ábrelo para instalar el servidor.
+**Claude Desktop.** Descarga [kandle-mcp-0.23.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.mcpb) y ábrelo para instalar el servidor.
 
 **Codex.** En `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor y Gemini CLI.** En `~/.cursor/mcp.json` (o `.cursor/mcp.json` en un proyecto) para Cursor, y en `~/.gemini/settings.json` para Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
     }
   }
 }
@@ -122,7 +122,7 @@ Pídele a un agente que marque el gráfico: dibuja los niveles sobre tu gráfico
 - Acciones, ETF y forex de EE. UU. y globales desde Twelve Data, Alpaca o Polygon con tu propia API key gratuita. Consulta [Fuentes de datos](#fuentes-de-datos).
 - Tus propios datos OHLCV desde un archivo CSV, guardados en tu navegador. Consulta [Importar CSV](#importar-csv).
 - Búsqueda de símbolos para la fuente elegida, con insignias Crypto, Stock, ETF, Forex, Index y CSV.
-- Temporalidades: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Desplázate a la izquierda para cargar historial más antiguo.
+- Temporalidades: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Desplázate a la izquierda para cargar historial más antiguo.
 - Arrastra el gráfico hacia arriba o hacia abajo para moverlo sin cambiar la escala de precios. Haz doble clic en el eje de precios para volver al rango automático.
 - Tipos de gráfico: velas, velas huecas, barras (OHLC), línea, área y Heikin Ashi, con escala de precios normal, logarítmica o porcentual. Cada gráfico de una disposición conserva la suya. Heikin Ashi solo cambia cómo se dibujan las barras: los indicadores, scripts, backtests, alertas y herramientas del agente siguen usando los precios reales, y la leyenda muestra los valores de Heikin Ashi en una línea aparte.
 - 36 indicadores, con tantos en el gráfico como quieras: MA, EMA, SMA, WMA, HMA, Bandas de Bollinger, Canal de Donchian, VWAP, Supertrend, Parabolic SAR, Nube Ichimoku, Perfil de volumen, Volumen, MACD, RSI, RSI estocástico, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator y más. Todos los parámetros se pueden editar.

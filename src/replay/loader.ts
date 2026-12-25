@@ -12,6 +12,9 @@ export interface ReplayFeed {
   context: ChartContext;
 }
 
+/** Initial loads started by any chart, so two loads never share an id. */
+let loads = 0;
+
 const contextKey = (c: ChartContext) => `${c.ticker}|${c.period.type}|${c.period.span}`;
 
 /**
@@ -25,6 +28,8 @@ const contextKey = (c: ChartContext) => `${c.ticker}|${c.period.type}|${c.period
  */
 export class SwitchingLoader implements DataLoader {
   private generation = 0;
+  /** The generation whose first page is on the chart. */
+  private arrived = 0;
   private feed: ReplayFeed | null = null;
   private replayPush: ((bar: KLineData) => void) | null = null;
   private readonly contextListeners = new Set<(c: ChartContext) => void>();
@@ -32,6 +37,14 @@ export class SwitchingLoader implements DataLoader {
   private readonly exitListeners = new Set<() => void>();
 
   constructor(private readonly live: DataLoader) {}
+
+  /**
+   * Changes on every initial load: a new symbol, timeframe or reload. A reconnect keeps it.
+   * Null until that load's bars are on the chart, which keeps showing the old ones meanwhile.
+   */
+  get loadId(): number | null {
+    return this.generation > 0 && this.arrived === this.generation ? this.generation : null;
+  }
 
   get replaying(): boolean {
     return this.feed !== null;
@@ -87,7 +100,7 @@ export class SwitchingLoader implements DataLoader {
   getBars(params: DataLoaderGetBarsParams): void | Promise<void> {
     const context: ChartContext = { ticker: params.symbol.ticker, period: params.period };
     if (params.type === 'init') {
-      this.generation += 1;
+      this.generation = ++loads;
       if (this.feed && contextKey(this.feed.context) !== contextKey(context)) {
         this.exitReplay();
         for (const l of this.exitListeners) l();
@@ -100,6 +113,7 @@ export class SwitchingLoader implements DataLoader {
       ...params,
       callback: (data, more) => {
         if (generation !== this.generation) return;
+        if (params.type === 'init') this.arrived = generation;
         callback(data, more);
         if (params.type === 'init') for (const l of this.loadListeners) l(context, data.length);
       },

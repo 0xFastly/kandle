@@ -30,7 +30,10 @@ export interface IndicatorRef {
   id?: string;
 }
 
-/** An alertcondition() call of a script on the chart, found again by script id and title. */
+/** ScriptRef index of a strategy's order fills; alertcondition() calls count from 0. */
+export const ORDER_FILLS_INDEX = -1;
+
+/** An alertcondition() call or a strategy's order fills, found again by script id and title. */
 export interface ScriptRef {
   id: string;
   title: string;
@@ -258,6 +261,12 @@ export function sanitizeAlert(raw: unknown): Alert | null {
   return alert;
 }
 
+/** The last closed bar a script alert has looked at, and the chart load it was read from. */
+export interface ClosedMark {
+  time: number;
+  load?: number;
+}
+
 /** Live lookups the engine cannot do on its own. */
 export interface TickContext {
   /** Current geometry of the alert's drawing if it is still on the chart. */
@@ -265,7 +274,7 @@ export interface TickContext {
   /** Latest value of the alert's indicator line, or null if it is not on the chart. */
   indicatorValue?(alert: Alert): number | null;
   /** What the alert's alertcondition() said on the last closed bar, or null if the script is not on the chart. */
-  scriptCondition?(alert: Alert): { time: number; met: boolean; title: string; message: string } | null;
+  scriptCondition?(alert: Alert, seen?: ClosedMark): (ClosedMark & { met: boolean; title: string; message: string }) | null;
 }
 
 interface Observation {
@@ -288,8 +297,7 @@ export class AlertEngine {
   private alerts: Alert[];
   private readonly last = new Map<string, Observation>();
   private readonly firstBar = new Map<string, number>();
-  /** Open time of the last closed bar each script alert has looked at. */
-  private readonly closedBar = new Map<string, number>();
+  private readonly closedBar = new Map<string, ClosedMark>();
   private readonly listeners = new Set<() => void>();
 
   constructor(
@@ -333,12 +341,12 @@ export class AlertEngine {
   }
 
   /** Adds an alert. `seed` is the current value and level so the first update can already cross. */
-  add(input: NewAlert, seed?: { value: number; level: number }, closedBar?: number): Alert {
+  add(input: NewAlert, seed?: { value: number; level: number }, closed?: ClosedMark): Alert {
     const alert = sanitizeAlert({ ...input, id: newId(this.now()), active: true, createdAt: this.now(), triggerCount: 0 });
     if (!alert) throw new Error('Invalid alert');
     this.alerts.push(alert);
     if (seed && Number.isFinite(seed.value) && Number.isFinite(seed.level)) this.last.set(alert.id, seed);
-    if (closedBar !== undefined && Number.isFinite(closedBar)) this.closedBar.set(alert.id, closedBar);
+    if (closed) this.closedBar.set(alert.id, { time: closed.time, load: closed.load });
     this.save();
     return { ...alert };
   }
@@ -420,20 +428,24 @@ export class AlertEngine {
 
   /**
    * Script conditions fire when a bar closes with the condition true. The first look after the
-   * alert is made or the page loads only notes the last closed bar, so history never fires.
+   * alert is made or the chart loads again (page, symbol or timeframe) only notes the last closed
+   * bar, so history never fires.
    */
   private checkScript(alert: Alert, ctx: TickContext): FiredAlert | null {
-    const cond = ctx.scriptCondition?.(alert);
-    if (!cond) return null;
     const seen = this.closedBar.get(alert.id);
-    if (seen === cond.time) return null;
-    this.closedBar.set(alert.id, cond.time);
-    if (seen === undefined || !cond.met) return null;
+    const cond = ctx.scriptCondition?.(alert, seen);
+    if (!cond) return null;
+    const sameLoad = seen !== undefined && seen.load === cond.load;
+    if (sameLoad && cond.time <= seen.time) return null;
+    this.closedBar.set(alert.id, { time: cond.time, load: cond.load });
+    if (!sameLoad || !cond.met) return null;
     alert.triggerCount += 1;
     alert.triggeredAt = this.now();
     alert.lastBar = cond.time;
     if (alert.frequency === 'once') alert.active = false;
-    const text = alert.message || (cond.message ? `${cond.title}: ${cond.message}` : cond.title);
+    let text = alert.message || (cond.message ? `${cond.title}: ${cond.message}` : cond.title);
+    // A custom message names a fill alert; it must not hide what was bought or sold.
+    if (alert.message && alert.script?.index === ORDER_FILLS_INDEX) text = `${alert.message}: ${cond.message}`;
     return { alert: { ...alert }, value: NaN, level: NaN, text };
   }
 

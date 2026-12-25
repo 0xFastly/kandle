@@ -5,6 +5,8 @@
 import { registerIndicator, type Chart, type IndicatorCreate, type IndicatorDrawParams, type IndicatorTooltipData, type KLineData } from 'klinecharts';
 import type { RunResult, ScriptEngine, SymbolContext } from './engine';
 import type { CandleOutput, LineStyle, PlotOutput, ShapeOutput } from './outputs';
+import { cellTextPx, layoutTable } from './tableLayout';
+import { BOX_TEXT_SIZES, autoTextPx, boxRect, boxTextOrigin, wrapLines } from './boxLayout';
 import { lineEndpoints } from './lineLayout';
 import { LABEL_TEXT_SIZES, labelMetrics, layoutBounds, layoutLabel, shiftLayout, timeToBarIndex } from './labelLayout';
 import { BUY_COLOR, SELL_COLOR, drawMarkers, type View } from '../chart/markers';
@@ -202,8 +204,10 @@ function drawScript(params: IndicatorDrawParams<Row, unknown, unknown>, engine: 
   for (const s of o.shapes) drawShapes(view, engine, s, engine.meta.overlay);
   if (engine.meta.overlay) for (const bc of o.barColors) drawBarColors(view, engine, bc.colors, bc.offset);
   if (engine.meta.overlay) drawTrades(view, engine);
+  drawBoxes(view, engine);
   drawLines(view, engine);
   drawLabels(view, engine, engine.meta.overlay);
+  drawTables(view, engine, themeText(chart));
   ctx.restore();
 }
 
@@ -564,6 +568,170 @@ function drawShapes(v: View, engine: ScriptEngine, s: ShapeOutput, overlay: bool
       });
     }
   }
+}
+
+/** The chart's own text color, so table text with no color of its own reads on the light and the dark theme. */
+function themeText(chart: { getStyles(): unknown }): string {
+  const styles = chart.getStyles() as { yAxis?: { tickText?: { color?: string } } };
+  return styles.yAxis?.tickText?.color ?? '#787b86';
+}
+
+/** Red, green, blue and alpha of a CSS color in the rgb() or rgba() form scripts produce, or null. */
+function parseRgba(css: string): [number, number, number, number] | null {
+  const m = /^rgba?\(([^)]+)\)$/.exec(css.trim());
+  if (!m) return null;
+  const p = m[1].split(',').map((x) => Number.parseFloat(x));
+  return p.length >= 3 && p.slice(0, 3).every((x) => Number.isFinite(x)) ? [p[0], p[1], p[2], p.length > 3 && Number.isFinite(p[3]) ? p[3] : 1] : null;
+}
+
+/** Text with no color of its own: black or white over a solid background, else the chart's text color. */
+function autoTextColor(bg: string | null, themeFg: string): string {
+  const c = bg ? parseRgba(bg) : null;
+  if (!c || c[3] < 0.6) return themeFg;
+  return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 150 ? '#131722' : '#ffffff';
+}
+
+/** Cuts text to fit `max` pixels, ending in an ellipsis. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(`${text.slice(0, mid)}\u2026`).width <= max) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo === 0 ? '' : `${text.slice(0, lo)}\u2026`;
+}
+
+/**
+ * Tables from table.new(), drawn last and in screen space: anchored to the pane, so panning and
+ * zooming the chart do not move them. Coordinates snap to device pixels so lines and text stay crisp.
+ */
+function drawTables(v: View, engine: ScriptEngine, themeFg: string): void {
+  const { ctx } = v;
+  const tables = engine.outputs.tables;
+  if (tables.length === 0 || v.width <= 0 || v.height <= 0) return;
+  const scale = Math.max(1, ctx.getTransform().a || 1);
+  const snap = (n: number): number => Math.round(n * scale) / scale;
+  // A line of odd device width sits on the middle of a device pixel to stay sharp.
+  const crisp = (n: number, w: number): number => (Math.round(w * scale) % 2 === 1 ? Math.floor(n * scale) / scale + 0.5 / scale : snap(n));
+  ctx.save();
+  for (const table of tables) {
+    if (table.deleted) continue;
+    const measure = (text: string, px: number): number => {
+      ctx.font = `${px}px sans-serif`;
+      return ctx.measureText(text).width;
+    };
+    const lay = layoutTable(table, v.width, v.height, measure);
+    if (lay.w <= 0 || lay.h <= 0) continue;
+    const ox = lay.x;
+    const oy = lay.y;
+    if (table.bgcolor) {
+      ctx.fillStyle = table.bgcolor;
+      ctx.fillRect(snap(ox), snap(oy), snap(ox + lay.w) - snap(ox), snap(oy + lay.h) - snap(oy));
+    }
+    for (const c of lay.cells) {
+      if (!c.cell.bgcolor) continue;
+      ctx.fillStyle = c.cell.bgcolor;
+      const x0 = snap(ox + c.x);
+      const y0 = snap(oy + c.y);
+      ctx.fillRect(x0, y0, snap(ox + c.x + c.w) - x0, snap(oy + c.y + c.h) - y0);
+    }
+    if (table.borderColor && table.borderWidth > 0) {
+      ctx.strokeStyle = table.borderColor;
+      ctx.lineWidth = table.borderWidth;
+      ctx.beginPath();
+      for (const g of lay.grid) {
+        const x0 = crisp(ox + g.x, table.borderWidth);
+        const y0 = crisp(oy + g.y, table.borderWidth);
+        ctx.rect(x0, y0, crisp(ox + g.x + g.w, table.borderWidth) - x0, crisp(oy + g.y + g.h, table.borderWidth) - y0);
+      }
+      ctx.stroke();
+    }
+    if (table.frameColor && table.frameWidth > 0) {
+      ctx.strokeStyle = table.frameColor;
+      ctx.lineWidth = table.frameWidth;
+      const x0 = crisp(ox, table.frameWidth);
+      const y0 = crisp(oy, table.frameWidth);
+      ctx.strokeRect(x0, y0, crisp(ox + lay.w, table.frameWidth) - x0, crisp(oy + lay.h, table.frameWidth) - y0);
+    }
+    for (const c of lay.cells) {
+      const { cell } = c;
+      if (cell.text === '') continue;
+      ctx.font = `${cellTextPx(cell.textSize)}px sans-serif`;
+      ctx.fillStyle = cell.textColor ?? autoTextColor(cell.bgcolor ?? table.bgcolor, themeFg);
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = cell.halign;
+      const room = c.w - 2 * c.padX;
+      if (room < c.px * 0.6) continue;
+      const lines = cell.text.split('\n').map((l) => fitText(ctx, l, room));
+      const blockH = lines.length * c.lineHeight;
+      const tx = cell.halign === 'left' ? c.x + c.padX : cell.halign === 'right' ? c.x + c.w - c.padX : c.x + c.w / 2;
+      const ty = cell.valign === 'top' ? c.y + c.padY : cell.valign === 'bottom' ? c.y + c.h - c.padY - blockH : c.y + (c.h - blockH) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox + c.x, oy + c.y, c.w, c.h);
+      ctx.clip();
+      lines.forEach((line, k) => ctx.fillText(line, snap(ox + tx), snap(oy + ty + (k + 0.5) * c.lineHeight)));
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+/** Boxes from box.new(), drawn under lines and labels and over plots and shapes. */
+function drawBoxes(v: View, engine: ScriptEngine): void {
+  const boxes = engine.outputs.boxes;
+  const n = engine.barCount;
+  if (boxes.length === 0 || n === 0) return;
+  const { ctx } = v;
+  const bars = engine.bars;
+  const periodMs = engine.periodMs;
+  ctx.save();
+  for (const box of boxes) {
+    if (box.deleted) continue;
+    const at = (x: number): number => (box.xloc === 'bar_time' ? timeToBarIndex(bars.time, n, x, periodMs) : x);
+    const rect = boxRect(v.x(at(box.left)), v.y(box.top), v.x(at(box.right)), v.y(box.bottom), box.extend, v.width);
+    if (!rect || rect.x > v.width || rect.x + rect.w < 0 || rect.y > v.height || rect.y + rect.h < 0) continue;
+    if (box.bgcolor) {
+      ctx.fillStyle = box.bgcolor;
+      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
+    if (box.borderColor) {
+      // Keep the stroke inside the rectangle so neighbouring boxes do not overdraw each other.
+      const half = box.borderWidth / 2;
+      ctx.strokeStyle = box.borderColor;
+      ctx.lineWidth = box.borderWidth;
+      dash(ctx, box.borderStyle, box.borderWidth);
+      ctx.strokeRect(rect.x + half, rect.y + half, Math.max(0, rect.w - box.borderWidth), Math.max(0, rect.h - box.borderWidth));
+      ctx.setLineDash([]);
+    }
+    if (box.text === '' || !box.textColor) continue;
+    // Text goes in the part of the box that is on screen, so an extended box keeps its text in view.
+    const x0 = Math.max(0, rect.x);
+    const x1 = Math.min(v.width, rect.x + rect.w);
+    const shown = { x: x0, y: rect.y, w: x1 - x0, h: rect.h };
+    const px = box.textSize === 'auto' ? autoTextPx(rect.h) : (BOX_TEXT_SIZES[box.textSize] ?? 12);
+    const pad = Math.max(3, Math.round(px * 0.4));
+    const lineHeight = Math.round(px * 1.25);
+    ctx.font = `${px}px sans-serif`;
+    // A box too narrow for a letter shows no text, and no more lines are laid out than the box can show.
+    if (shown.w - 2 * pad < px * 0.6) continue;
+    const lines = wrapLines(box.text, shown.w - 2 * pad, (t) => ctx.measureText(t).width, box.textWrap === 'auto', Math.max(1, Math.floor(shown.h / lineHeight) + 1));
+    const textH = lines.length * lineHeight;
+    const at2 = boxTextOrigin(shown, box.textHalign, box.textValign, textH, pad);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(shown.x, shown.y, shown.w, shown.h);
+    ctx.clip();
+    ctx.fillStyle = box.textColor;
+    ctx.textAlign = at2.align;
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, k) => ctx.fillText(line, at2.x, at2.y + (k + 0.5) * lineHeight));
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Lines from line.new(), drawn under labels and over plots and shapes. */

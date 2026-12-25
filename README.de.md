@@ -52,7 +52,7 @@ Für Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ Weitere Agenten stehen weiter unten. Frag danach zum Beispiel: „Markiere das l
 
 Der Code wird in deinem Browser und in `~/.kandle/bridge-token` gespeichert, du koppelst also nur einmal. Das funktioniert mit der [gehosteten App](https://kernel-hunter.github.io/kandle/) und mit einer Kopie, die du selbst betreibst. Bei der gehosteten App fragt dein Browser womöglich, ob die Seite auf Geräte in deinem lokalen Netzwerk zugreifen darf; erlaube das, damit die Seite mit `kandle-mcp` auf `127.0.0.1` sprechen kann.
 
-**Claude Desktop:** Lade [kandle-mcp-0.19.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.mcpb) herunter und öffne die Datei, um den Server zu installieren.
+**Claude Desktop:** Lade [kandle-mcp-0.23.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.mcpb) herunter und öffne die Datei, um den Server zu installieren.
 
 **Codex:** In `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor und Gemini CLI:** In `~/.cursor/mcp.json` (oder `.cursor/mcp.json` in einem Projekt) für Cursor und in `~/.gemini/settings.json` für Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
     }
   }
 }
@@ -117,7 +117,7 @@ Frag nach Levels, und der Agent zeichnet sie in deinen Chart: hier das 120-Bar-H
 - Live-Kryptokerzen aus den öffentlichen Marktdaten von Binance, Coinbase, Bybit, OKX und Kraken, ohne Key. Die Historie lädt über REST, Updates kommen über Websockets.
 - US-amerikanische und globale Aktien, ETFs und Forex von Twelve Data, Alpaca oder Polygon mit deinem eigenen kostenlosen API-Key. Siehe [Datenquellen](#datenquellen).
 - Deine eigenen OHLCV-Daten aus einer CSV-Datei, die in deinem Browser bleiben. Siehe [CSV-Import](#csv-import).
-- Zeitrahmen: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Scrolle nach links, um ältere Historie zu laden.
+- Zeitrahmen: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Scrolle nach links, um ältere Historie zu laden.
 - Chart-Typen: Kerzen, hohle Kerzen, Bars (OHLC), Linie, Fläche und Heikin Ashi, mit normaler, logarithmischer oder prozentualer Preisskala. Jeder Chart in einem Layout behält seine eigene. Heikin Ashi ändert nur, wie Bars gezeichnet werden: Indikatoren, Skripte, Backtests, Alerts und die Agent-Tools nutzen weiter die echten Preise, und die Legende zeigt die Heikin-Ashi-Werte in einer eigenen Zeile.
 - 36 Indikatoren, beliebig viele gleichzeitig im Chart: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator und mehr. Jeder Parameter lässt sich bearbeiten.
 - Ichimoku Cloud mit der Wolke, die über die letzte Kerze hinausgezeichnet wird, und ein Volume Profile der sichtbaren Bars, das den Point of Control und die Value Area markiert. Das Profil aktualisiert sich beim Scrollen und Zoomen.
