@@ -129,6 +129,7 @@ describe('CSV timeframe detection', () => {
     expect(detectTimeframe(DAY)).toEqual({ timeframe: '1D', resampled: false });
     expect(detectTimeframe(7 * DAY)).toEqual({ timeframe: '1W', resampled: false });
     expect(detectTimeframe(30 * 60_000)).toEqual({ timeframe: '30m', resampled: false });
+    expect(detectTimeframe(10 * 60_000)).toEqual({ timeframe: '30m', resampled: true });
     expect(detectTimeframe(2 * 3_600_000)).toEqual({ timeframe: '4h', resampled: true });
     expect(detectTimeframe(30 * 1000)).toEqual({ timeframe: '1m', resampled: true });
     expect(detectTimeframe(3 * DAY)).toBeNull();

@@ -6,11 +6,12 @@ import { createAgentPanel } from '../agent/panel';
 import type { ChartStyle } from '../chart/chartStyle';
 import type { CompareReport } from '../compare/controller';
 import type { CompareSymbol } from '../compare/series';
-import { AlertEngine, type Alert, type AlertKind, type TickContext } from '../alerts/engine';
+import { AlertEngine, type Alert, type AlertKind, type ClosedMark, type TickContext } from '../alerts/engine';
 import { ensureNotificationPermission, playAlertSound, showSystemNotification, unlockAudioOnGesture } from '../alerts/notify';
 import { createAlertsPanel } from '../alerts/panel';
+import { scriptCondition } from '../alerts/scriptCheck';
 import { APP } from '../config';
-import { SOURCES, findSource, getSource, loadSymbols } from '../data/sources';
+import { findSource, getSource, loadSymbols, offeredSources } from '../data/sources';
 import { TIMEFRAMES, type TimeframeId } from '../data/timeframes';
 import type { Candle, SymbolMeta } from '../data/types';
 import { LayoutManager } from '../layout/manager';
@@ -185,11 +186,7 @@ export function createFeatures(deps: FeatureDeps): Features {
         .map((p) => ({ timestamp: p.timestamp as number, value: p.value as number }));
       return points.length ? { name: overlay.name, points, id: overlay.id } : null;
     },
-    scriptCondition: (alert: Alert) => {
-      const ref = alert.script;
-      const scripts = pane.scripts();
-      return ref && scripts ? scripts.closedCondition(ref.id, ref.title, ref.index) : null;
-    },
+    scriptCondition: (alert: Alert, seen?: ClosedMark) => scriptCondition(alert, pane, layoutRef?.allPanes() ?? (mainPane ? [mainPane] : []), seen),
     indicatorValue: (alert: Alert) => {
       const ref = alert.indicator;
       if (!ref) return null;
@@ -387,7 +384,7 @@ export function createFeatures(deps: FeatureDeps): Features {
 
       const env: HostEnv = {
         pane: (index) => layout.pane(index) as PaneLike | null,
-        sources: () => SOURCES.map((s) => s.id),
+        sources: () => offeredSources().map((s) => s.id),
         hasSource: (id) => findSource(id) !== undefined,
         symbols: (source) => loadSymbols(getSource(source), deps.storage),
         searchSymbols: async (source, query) => (await getSource(source).search?.(query)) ?? [],
@@ -457,11 +454,13 @@ export function createFeatures(deps: FeatureDeps): Features {
         scriptConditions: () => main.scripts()?.alertConditions() ?? [],
         createScript: (c, frequency, message) => {
           const info = main.info();
-          const closed = main.scripts()?.closedCondition(c.scriptId, c.title, c.index);
+          const load = main.loader().loadId;
+          // While a load is under way the script still holds the old bars; the first check after it notes the baseline.
+          const closed = load === null ? null : main.scripts()?.closedCondition(c.scriptId, c.title, c.index);
           engine.add(
             { source: info.source, symbol: info.symbol, kind: 'script', condition: 'crosses', frequency, script: { id: c.scriptId, title: c.title, index: c.index }, ...(message ? { message } : {}) },
             undefined,
-            closed?.time,
+            closed && load !== null ? { time: closed.time, load } : undefined,
           );
           void ensureNotificationPermission();
         },

@@ -2,7 +2,7 @@ import './dataSources.css';
 import { APP } from '../config';
 import { h } from './dom';
 import { createModal, type Modal } from './modal';
-import { SOURCES, hasKey, sourceMarkets } from '../data/sources';
+import { hasKey, offeredSources, sourceMarkets } from '../data/sources';
 import { keyStore } from '../data/keys';
 import { errorMessage } from '../data/http';
 import type { DataSource, MarketType } from '../data/types';
@@ -265,7 +265,7 @@ function ensureModal(): Modal {
   );
   renderList = (focus) => {
     const rerender = () => renderList?.();
-    list.replaceChildren(...SOURCES.map((s) => sourceCard(s, rerender)));
+    list.replaceChildren(...offeredSources().map((s) => sourceCard(s, rerender)));
     if (focus) {
       const card = list.querySelector<HTMLElement>(`[data-source="${focus}"]`);
       card?.classList.add('ds-focus');

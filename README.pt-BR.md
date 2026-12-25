@@ -52,7 +52,7 @@ Para o Claude Code:
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz \
   kandle-mcp
 ```
 
@@ -68,7 +68,7 @@ O código fica salvo no navegador e em `~/.kandle/bridge-token`, então você s�
 
 **Claude Desktop**
 
-Baixe o [kandle-mcp-0.19.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.mcpb) e abra-o para instalar o servidor.
+Baixe o [kandle-mcp-0.23.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.mcpb) e abra-o para instalar o servidor.
 
 **Codex**
 
@@ -77,7 +77,7 @@ Em `~/.codex/config.toml`:
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor e Gemini CLI**
@@ -89,7 +89,7 @@ Em `~/.cursor/mcp.json` (ou `.cursor/mcp.json` em um projeto) para o Cursor, e e
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
     }
   }
 }
@@ -127,7 +127,7 @@ Peça níveis e o agente os desenha no seu gráfico: aqui, a máxima de 120 barr
 - Candles de cripto ao vivo da Binance, Coinbase, Bybit, OKX e Kraken, a partir de dados de mercado públicos, sem chave. O histórico carrega por REST e as atualizações chegam por websockets.
 - Ações, ETFs e forex dos EUA e globais pela Twelve Data, Alpaca ou Polygon, com sua própria chave de API gratuita. Veja [Fontes de dados](#fontes-de-dados).
 - Seus próprios dados OHLCV de um arquivo CSV, mantidos no seu navegador. Veja [Importação de CSV](#importação-de-csv).
-- Timeframes: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Role para a esquerda para carregar histórico mais antigo.
+- Timeframes: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Role para a esquerda para carregar histórico mais antigo.
 - Tipos de gráfico: candles, candles vazados, barras (OHLC), linha, área e Heikin Ashi, com escala de preço normal, logarítmica ou percentual. Cada gráfico de um layout mantém a sua. O Heikin Ashi só muda a forma de desenhar as barras: indicadores, scripts, backtests, alertas e as ferramentas do agente continuam usando os preços reais, e a legenda mostra os valores do Heikin Ashi em uma linha própria.
 - 36 indicadores, com quantos você quiser no gráfico: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator e outros. Todos os parâmetros podem ser editados.
 - Ichimoku Cloud com a nuvem desenhada à frente do último candle, e um perfil de volume das barras na tela que marca o ponto de controle e a área de valor. O perfil se atualiza ao rolar e dar zoom.

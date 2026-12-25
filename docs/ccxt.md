@@ -1,8 +1,8 @@
 # CCXT markets
 
-Kandle can chart spot and perpetual markets from a read-only CCXT HTTP API. Blofin, MEXC and Hyperliquid are built in. The `ccxt` source is Blofin unless a link sets `exchange`.
+Kandle can chart spot and perpetual markets from a read-only CCXT HTTP API. Kandle itself has no server. This source does nothing until you run that HTTP backend yourself and point the chart at it.
 
-Any other CCXT exchange id works the same way: `?source=ccxt&exchange=kucoin` opens KuCoin as source `ccxt:kucoin`. That is useful when an exchange's own REST API does not send browser CORS headers, so the page cannot call it directly. KuCoin's public market API is one of those. A same-origin CCXT HTTP API can fetch it and hand candles to the chart.
+Blofin, MEXC and Hyperliquid are built in. The `ccxt` source is Blofin unless a link sets `exchange`. Any other CCXT exchange id works the same way: `?source=ccxt&exchange=kucoin` opens KuCoin as source `ccxt:kucoin`. That is useful when an exchange's own REST API does not send browser CORS headers, so the page cannot call it directly. KuCoin's public market API is one of those. Your backend fetches it and the chart only talks to the backend.
 
 No API key is stored in the browser. The chart only sends GET requests.
 
@@ -10,13 +10,20 @@ No API key is stored in the browser. The chart only sends GET requests.
 
 The base URL is chosen in this order:
 
-1. The `ccxtApi` query parameter on the page (`?ccxtApi=https://example.com/ccxt` or `?ccxtApi=/api/ccxt`).
-2. `VITE_CCXT_API_BASE` at build time.
+1. The `ccxtApi` query parameter, when it is allowed (see below).
+2. `VITE_CCXT_API_BASE` at build time. This is the only place an arbitrary `https://` backend URL is accepted.
 3. `/api/ccxt`.
+
+A static host has no `/api/ccxt`. Build with `VITE_CCXT_SAME_ORIGIN=false` and the CCXT sources are listed only when `ccxtApi` or `VITE_CCXT_API_BASE` names a backend. The hosted copy on GitHub Pages is built this way.
 
 The default is an absolute path. A subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the same origin, so the page and the API can share an origin and avoid browser CORS.
 
-`ccxtApi` must be an `http` or `https` URL, or a path on this origin. A value with a user, password, or a protocol-relative `//host` is ignored.
+`ccxtApi` on a page or a shared link may only be:
+
+- A path on this origin, such as `/api/ccxt` or `/custom/api`. A value without a leading slash is treated as one (`api/ccxt` becomes `/api/ccxt`).
+- An `http` or `https` URL whose host is `localhost`, `127.0.0.1` or `[::1]`, for example `http://127.0.0.1:8788/api/ccxt`.
+
+Anything else in the query is ignored, including a protocol-relative `//host` and an external `https://` URL. A path that contains a tab, newline, carriage return or other control character is ignored, because URL parsers drop those characters and the request could leave this origin. A shared chart must not be able to send the browser at an untrusted server. Put a remote backend in `VITE_CCXT_API_BASE` when you build. A value with a user or password is ignored in both places.
 
 ## HTTP contract
 
@@ -38,9 +45,15 @@ The chart does not call this before loading a symbol. Built-in sources already n
 
 `type: "spot"` and `type: "swap"` are both listed. `active: false` is skipped. A missing `type` is kept and labelled as a perpetual, which is what a swap-only list already showed. Other types are skipped. Optional `pricePrecision` / `tickSize` and `volumePrecision` / `stepSize` set the price scale. Without them the chart uses 2 and 4 decimals.
 
-If spot and swap already use different symbols (`ETH/USDT` and `ETH/USDT:USDT`), both are kept. If they share one symbol, the swap keeps it so an existing perpetual URL still matches, and the spot symbol becomes `BTC-USDT:spot`. Search shows `BTC/USDT spot` and `BTC/USDT perpetual`.
+If spot and swap already use different symbols (`ETH/USDT` and `ETH/USDT:USDT`), both are kept. If they share one symbol, the swap keeps it so an existing perpetual URL still matches, and the spot symbol becomes `BTC-USDT:spot`. Search shows `BTC/USDT spot` and `BTC/USDT perpetual`. That `:spot` suffix is only for the chart, share links and search. `/ohlcv` and `/ticker` send the backend symbol (`BTC-USDT`) and `type=spot` or `type=swap`.
 
-`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&timeframe=5m&limit=500&since=<ms>&until=<ms>`
+`type` is `spot` or `swap`. A markets row with no `type` is requested as `swap`.
+
+`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&type=swap&timeframe=5m&limit=500&since=<ms>&until=<ms>`
+
+Spot candles for a shared symbol use the same backend symbol with `type=spot`:
+
+`GET {base}/ohlcv?exchange=blofin&symbol=BTC-USDT&type=spot&timeframe=5m&limit=500`
 
 ```json
 {"exchange": "blofin", "symbol": "BTC-USDT", "timeframe": "5m", "ohlcv": [[1735689600000, 46100, 46200, 46050, 46150, 12.5]]}
@@ -57,7 +70,9 @@ The latest page omits `since` and `until` and should be the most recent `limit` 
 
 An empty list means there is no older history.
 
-`GET {base}/ticker?exchange=blofin&symbol=BTC-USDT`
+`GET {base}/ticker?exchange=blofin&symbol=BTC-USDT&type=swap`
+
+The spot ticker for that shared symbol is `GET {base}/ticker?exchange=blofin&symbol=BTC-USDT&type=spot`.
 
 ```json
 {"exchange": "blofin", "symbol": "BTC-USDT", "last": 46150.0, "bid": 46149.5, "ask": 46150.5, "timestamp": 1735689660000}
@@ -82,11 +97,11 @@ Readable links (no drawings):
 
 `tf` accepts the id or the button label in any case: `30m`, `1h`, `1H`, `1d`, `1D`, `1w`, `1W`.
 
-Agents use `kandle-mcp` the same way. `set_symbol` `exchange` is a built-in source id, or `ccxt:<id>` such as `ccxt:kucoin`. `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`.
+Agents use `kandle-mcp` the same way. `set_symbol` `exchange` is a built-in source id, or `ccxt:<id>` such as `ccxt:kucoin`. `set_timeframe` accepts `30m`. `draw`, `screenshot` and `get_share_link` (with `embed: true`) work on these sources the same way as on Binance. These sources need no key, including inside `?embed=1`. The chart still needs your CCXT HTTP backend.
 
 ## Embed a chart that already has levels
 
-An embed is the page with `?embed=1` and the chart in the hash. Add `&theme=light` or `&theme=dark` to fix the colors. Add `&ccxtApi=` when the API is not the default `/api/ccxt`.
+An embed is the page with `?embed=1` and the chart in the hash. Add `&theme=light` or `&theme=dark` to fix the colors. Add `&ccxtApi=/api/ccxt` or `&ccxtApi=http://127.0.0.1:8788/api/ccxt` when the API is not the default. An external `https://` value in that query is ignored.
 
 ```
 https://example.com/kandle/?embed=1#s=<payload>

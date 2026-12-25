@@ -6,11 +6,12 @@ import type { Candle, DataSource, FetchCandlesOptions, FetchLike, SubscribeOptio
 /**
  * Spot and perpetual markets through a CCXT HTTP API.
  *
- * The chart calls a read-only JSON backend. The base URL is the `ccxtApi` query
- * parameter, then `VITE_CCXT_API_BASE`, then `/api/ccxt`. The default is an absolute
- * path, so a subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the
- * same origin. That matters for exchanges whose public REST API does not send
- * browser CORS headers (KuCoin is one): the page and the API share an origin.
+ * The chart calls a read-only JSON backend that you run yourself. Kandle has no server.
+ * The base URL is a same-origin or loopback `ccxtApi` query, then `VITE_CCXT_API_BASE`,
+ * then `/api/ccxt`. The default is an absolute path, so a subpath build
+ * (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the same origin. A shared link
+ * cannot set an external `https://` base. That matters for exchanges whose public REST
+ * API does not send browser CORS headers (KuCoin is one): the page and the API share an origin.
  *
  * Registered sources are `blofin` (the default exchange), `mexc`, `hyperliquid`,
  * and `ccxt` (also Blofin). `?source=ccxt&exchange=mexc` still selects MEXC.
@@ -18,6 +19,8 @@ import type { Candle, DataSource, FetchCandlesOptions, FetchLike, SubscribeOptio
  * checked locally, so loading a chart does not wait on `GET /exchanges`.
  * Older pages use `until` (exclusive) and `since`. The live candle is a short poll
  * of `/ohlcv` and `/ticker`, and the poll stops when the chart unsubscribes.
+ * Chart symbols may carry a `:spot` suffix when spot and swap share a name. Those
+ * requests send the backend symbol and `type=spot` or `type=swap`.
  */
 
 export const CCXT_EXCHANGES = ['blofin', 'mexc', 'hyperliquid'] as const;
@@ -152,23 +155,90 @@ export function isCcxtExchangeId(id: string): boolean {
   return canonicalCcxtExchangeId(id) !== null;
 }
 
-/** Turns a configured base into an origin plus path, or null when it is not a usable URL. */
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+function originAndPath(url: URL): string | null {
+  if (url.username || url.password) return null;
+  const path = url.pathname.replace(/\/+$/, '');
+  return `${url.origin}${path === '/' ? '' : path}`;
+}
+
+/** Origin used only to see whether a relative CCXT path stays on this host. */
+const CCXT_PATH_ORIGIN = 'https://ccxt.invalid';
+
+/**
+ * Tab, LF, CR and other C0 controls, DEL, backslash, and their percent-encoded forms.
+ * URL parsers drop tab, LF and CR, so `/%09/evil.example` would otherwise become `//evil.example`.
+ * Percent-decoding is repeated so a double-encoded value such as `%2509` is rejected too.
+ */
+function hasUnsafeCcxtBaseChars(text: string): boolean {
+  let current = text;
+  for (let i = 0; i < 4; i++) {
+    if (/[\u0000-\u001F\u007F\\]/.test(current)) return true;
+    if (/%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(current)) return true;
+    try {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) return false;
+      current = decoded;
+    } catch {
+      return false;
+    }
+  }
+  return /[\u0000-\u001F\u007F\\]/.test(current) || /%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff]|5[Cc])/.test(current);
+}
+
+/** A same-origin path, or null when URL resolution would leave the placeholder origin. */
+function sameOriginCcxtPath(text: string): string | null {
+  const input = text.startsWith('/') ? text : `/${text}`;
+  try {
+    const url = new URL(input, CCXT_PATH_ORIGIN);
+    if (url.origin !== CCXT_PATH_ORIGIN || url.username || url.password) return null;
+    const path = url.pathname.replace(/\/+$/, '');
+    return path.startsWith('/') && !path.startsWith('//') ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A base URL from build-time configuration: an `http` or `https` URL, or a path on this origin.
+ * Protocol-relative `//host` values, credentials, control characters and backslashes are rejected.
+ */
 export function normalizeCcxtBase(raw: string): string | null {
   const text = raw.trim();
-  if (!text || text.length > 200) return null;
+  if (!text || text.length > 200 || hasUnsafeCcxtBaseChars(text)) return null;
   if (/^https?:\/\//i.test(text)) {
     try {
-      const url = new URL(text);
-      if (url.username || url.password) return null;
-      const path = url.pathname.replace(/\/+$/, '');
-      return `${url.origin}${path === '/' ? '' : path}`;
+      return originAndPath(new URL(text));
     } catch {
       return null;
     }
   }
   if (text.startsWith('//') || /[:\\?#]/.test(text)) return null;
-  const path = (text.startsWith('/') ? text : `/${text}`).replace(/\/+$/, '');
-  return path.startsWith('/') && !path.startsWith('//') ? path : null;
+  return sameOriginCcxtPath(text);
+}
+
+/**
+ * A base URL from the `ccxtApi` query. A shared link must not be able to send the chart
+ * at an arbitrary server, so only a path on this origin, or an `http`/`https` URL on
+ * localhost, 127.0.0.1 or [::1], is accepted. Remote backends belong in `VITE_CCXT_API_BASE`.
+ */
+export function normalizeCcxtQueryBase(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 200 || text.startsWith('//') || hasUnsafeCcxtBaseChars(text)) return null;
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if (!isLoopbackHost(url.hostname)) return null;
+      return originAndPath(url);
+    } catch {
+      return null;
+    }
+  }
+  return normalizeCcxtBase(text);
 }
 
 function windowSearch(): string {
@@ -178,13 +248,14 @@ function windowSearch(): string {
 
 /**
  * Base URL for CCXT requests. `search` defaults to the page query. `envValue` defaults
- * to `VITE_CCXT_API_BASE`. The query wins, then the build-time value, then `/api/ccxt`.
+ * to `VITE_CCXT_API_BASE`. A valid `ccxtApi` query wins, then the build-time value, then `/api/ccxt`.
+ * An external URL in the query is ignored.
  */
 export function ccxtApiBase(search?: string, envValue: string | undefined = import.meta.env.VITE_CCXT_API_BASE): string {
   const query = search !== undefined ? search : windowSearch();
   if (query) {
     const raw = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query).get('ccxtApi');
-    const fromQuery = raw ? normalizeCcxtBase(raw) : null;
+    const fromQuery = raw ? normalizeCcxtQueryBase(raw) : null;
     if (fromQuery) return fromQuery;
   }
   if (typeof envValue === 'string' && envValue.trim()) {
@@ -192,6 +263,17 @@ export function ccxtApiBase(search?: string, envValue: string | undefined = impo
     if (fromEnv) return fromEnv;
   }
   return '/api/ccxt';
+}
+
+/**
+ * False on a static host with no API of its own (`VITE_CCXT_SAME_ORIGIN=false`, set by the
+ * Pages workflow) until a backend is named with `ccxtApi` or `VITE_CCXT_API_BASE`.
+ */
+export function hasCcxtBackend(search: string = windowSearch()): boolean {
+  if (import.meta.env.VITE_CCXT_SAME_ORIGIN !== 'false') return true;
+  const query = new URLSearchParams(search).get('ccxtApi');
+  if (query && normalizeCcxtQueryBase(query)) return true;
+  return normalizeCcxtBase(import.meta.env.VITE_CCXT_API_BASE ?? '') !== null;
 }
 
 export interface CcxtExchangeList {
@@ -266,13 +348,43 @@ interface ParsedMarket {
   volumePrecision: number;
 }
 
+/** Spot or perpetual swap, sent as the `type` query on `/ohlcv` and `/ticker`. */
+export type CcxtTradeType = 'spot' | 'swap';
+
+/** Chart symbol, the backend symbol, and the market type for one listed row. */
+export interface CcxtMarketRef {
+  /** Symbol shown in Kandle. Spot that shares a swap symbol is `BTC-USDT:spot`. */
+  symbol: string;
+  /** Symbol the backend listed, without the UI `:spot` suffix. */
+  apiSymbol: string;
+  type: CcxtTradeType;
+}
+
+const SPOT_SUFFIX = ':spot';
+
+function tradeType(type: string | undefined): CcxtTradeType {
+  return type === 'spot' ? 'spot' : 'swap';
+}
+
+/**
+ * When markets are unavailable, still keep `:spot` off the wire. A missing type
+ * is treated as swap, matching an untyped markets row.
+ */
+export function fallbackCcxtMarketRequest(symbol: string): { symbol: string; type: CcxtTradeType } {
+  const trimmed = symbol.trim();
+  if (trimmed.length > SPOT_SUFFIX.length && trimmed.toLowerCase().endsWith(SPOT_SUFFIX)) {
+    return { symbol: trimmed.slice(0, -SPOT_SUFFIX.length), type: 'spot' };
+  }
+  return { symbol: trimmed, type: 'swap' };
+}
+
 /**
  * Keeps active spot and swap markets. A missing `type` is kept; `active: false` and
  * other types (futures, options) are not. When spot and swap share one symbol, the
  * swap keeps it so existing perpetual URLs still match, and the spot symbol gains `:spot`.
  * Symbols that already differ, such as `BTC/USDT` and `BTC/USDT:USDT`, are left alone.
  */
-export function parseCcxtMarkets(json: unknown, venue: string): SymbolMeta[] {
+export function parseCcxtMarketRefs(json: unknown, venue: string): { symbols: SymbolMeta[]; refs: CcxtMarketRef[] } {
   const markets = (json as { markets?: unknown })?.markets;
   if (!Array.isArray(markets)) throw new Error('Unexpected markets payload from the CCXT API');
   const pending: ParsedMarket[] = [];
@@ -296,16 +408,16 @@ export function parseCcxtMarkets(json: unknown, venue: string): SymbolMeta[] {
   const shared = new Map<string, number>();
   for (const market of pending) shared.set(market.symbol, (shared.get(market.symbol) ?? 0) + 1);
   const taken = new Set(pending.map((market) => market.symbol));
-  const out: SymbolMeta[] = pending.map((market) => {
+  const listed = pending.map((market) => {
     let symbol = market.symbol;
     if ((shared.get(market.symbol) ?? 0) > 1 && market.type === 'spot' && !symbol.includes(':')) {
-      const suffixed = `${symbol}:spot`;
+      const suffixed = `${symbol}${SPOT_SUFFIX}`;
       if (!taken.has(suffixed)) {
         symbol = suffixed;
         taken.add(suffixed);
       }
     }
-    return {
+    const meta: SymbolMeta = {
       symbol,
       base: market.base,
       quote: market.quote,
@@ -315,8 +427,14 @@ export function parseCcxtMarkets(json: unknown, venue: string): SymbolMeta[] {
       name: marketName(market.base, market.quote, market.type),
       exchange: venue,
     };
+    return { meta, ref: { symbol, apiSymbol: market.symbol, type: tradeType(market.type) } };
   });
-  return out.sort((a, b) => a.symbol.localeCompare(b.symbol) || (a.name ?? '').localeCompare(b.name ?? ''));
+  listed.sort((a, b) => a.meta.symbol.localeCompare(b.meta.symbol) || (a.meta.name ?? '').localeCompare(b.meta.name ?? ''));
+  return { symbols: listed.map((row) => row.meta), refs: listed.map((row) => row.ref) };
+}
+
+export function parseCcxtMarkets(json: unknown, venue: string): SymbolMeta[] {
+  return parseCcxtMarketRefs(json, venue).symbols;
 }
 
 const compact = (symbol: string) => symbol.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -436,7 +554,7 @@ export class CcxtSource implements DataSource {
   private readonly pollMs: number;
   private readonly now: () => number;
   private readonly limiter: RateLimiter;
-  private marketsCache: { at: number; symbols: SymbolMeta[] } | null = null;
+  private marketsCache: { at: number; symbols: SymbolMeta[]; refs: Map<string, CcxtMarketRef> } | null = null;
   private marketsInflight: Promise<SymbolMeta[]> | null = null;
 
   constructor(options: CcxtSourceOptions = {}) {
@@ -464,7 +582,12 @@ export class CcxtSource implements DataSource {
       provider: this.name,
       fetch: this.fetchFn,
       limiter: this.limiter,
-      classify: (status, body) => classifyCcxt(status, body, this.name),
+      classify: (status, body) => {
+        const problem = classifyCcxt(status, body, this.name);
+        // A bare 404 before any market list has loaded means there is no backend at this address.
+        if (status !== 404 || errorText(body) || this.marketsCache) return problem;
+        return { kind: 'not-found', message: `${this.name} needs a CCXT backend that you run, and none answered. See docs/ccxt.md.` };
+      },
     });
   }
 
@@ -475,14 +598,29 @@ export class CcxtSource implements DataSource {
     const params = new URLSearchParams({ exchange: this.exchange });
     this.marketsInflight = this.get(`/markets?${params.toString()}`)
       .then((json) => {
-        const symbols = parseCcxtMarkets(json, this.name);
-        this.marketsCache = { at: this.now(), symbols };
+        const { symbols, refs } = parseCcxtMarketRefs(json, this.name);
+        this.marketsCache = { at: this.now(), symbols, refs: new Map(refs.map((ref) => [ref.symbol, ref])) };
         return symbols;
       })
       .finally(() => {
         this.marketsInflight = null;
       });
     return this.marketsInflight;
+  }
+
+  /**
+   * Chart symbols such as `BTC-USDT:spot` stay in the UI. `/ohlcv` and `/ticker`
+   * get the backend symbol and `type=spot` or `type=swap`.
+   */
+  private async marketRequest(symbol: string): Promise<{ symbol: string; type: CcxtTradeType }> {
+    try {
+      const listed = matchCcxtSymbol(await this.loadMarkets(), symbol);
+      const ref = listed ? this.marketsCache?.refs.get(listed.symbol) : undefined;
+      if (ref) return { symbol: ref.apiSymbol, type: ref.type };
+    } catch (error) {
+      if (error instanceof RateLimitError) throw error;
+    }
+    return fallbackCcxtMarketRequest(symbol);
   }
 
   listSymbols(): Promise<SymbolMeta[]> {
@@ -499,9 +637,11 @@ export class CcxtSource implements DataSource {
 
   async fetchCandles(symbol: string, timeframe: TimeframeId, options: FetchCandlesOptions = {}): Promise<Candle[]> {
     const limit = Math.max(1, Math.min(options.limit ?? CCXT_MAX_LIMIT, CCXT_MAX_LIMIT));
+    const market = await this.marketRequest(symbol);
     const params = new URLSearchParams({
       exchange: this.exchange,
-      symbol,
+      symbol: market.symbol,
+      type: market.type,
       timeframe: ccxtTimeframe(timeframe),
       limit: String(limit),
     });
@@ -518,7 +658,8 @@ export class CcxtSource implements DataSource {
   }
 
   async fetchTicker(symbol: string): Promise<CcxtTicker> {
-    const params = new URLSearchParams({ exchange: this.exchange, symbol });
+    const market = await this.marketRequest(symbol);
+    const params = new URLSearchParams({ exchange: this.exchange, symbol: market.symbol, type: market.type });
     return parseCcxtTicker(await this.get(`/ticker?${params.toString()}`));
   }
 

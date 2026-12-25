@@ -52,7 +52,7 @@
 
 ```sh
 claude mcp add kandle -- npx -y \
-  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz \
+  --package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz \
   kandle-mcp
 ```
 
@@ -66,14 +66,14 @@ claude mcp add kandle -- npx -y \
 
 Код сохраняется в браузере и в `~/.kandle/bridge-token`, поэтому сопрягать достаточно один раз. Это работает и с [размещённым приложением](https://kernel-hunter.github.io/kandle/), и с копией, запущенной у вас. В размещённом приложении браузер может спросить, разрешить ли странице доступ к устройствам в локальной сети. Разрешите, чтобы страница могла обращаться к `kandle-mcp` на `127.0.0.1`.
 
-**Claude Desktop.** Скачайте [kandle-mcp-0.19.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.mcpb) и откройте файл, чтобы установить сервер.
+**Claude Desktop.** Скачайте [kandle-mcp-0.23.0.mcpb](https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.mcpb) и откройте файл, чтобы установить сервер.
 
 **Codex.** В `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.kandle]
 command = "npx"
-args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
 ```
 
 **Cursor и Gemini CLI.** В `~/.cursor/mcp.json` (или `.cursor/mcp.json` в проекте) для Cursor и в `~/.gemini/settings.json` для Gemini CLI:
@@ -83,7 +83,7 @@ args = ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/downlo
   "mcpServers": {
     "kandle": {
       "command": "npx",
-      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.19.0/kandle-mcp-0.19.0.tgz", "kandle-mcp"]
+      "args": ["-y", "--package=https://github.com/Kernel-Hunter/kandle/releases/download/v0.23.0/kandle-mcp-0.23.0.tgz", "kandle-mcp"]
     }
   }
 }
@@ -120,7 +120,7 @@ Kandle есть в [MCP Registry](https://registry.modelcontextprotocol.io/) п�
 - Свечи криптовалют в реальном времени с публичных рыночных данных Binance, Coinbase, Bybit, OKX и Kraken, без ключа. История загружается по REST, обновления приходят по websocket.
 - Американские и мировые акции, ETF и форекс от Twelve Data, Alpaca или Polygon с вашим собственным бесплатным API-ключом. См. [Источники данных](#источники-данных).
 - Ваши собственные данные OHLCV из CSV-файла, которые хранятся в браузере. См. [Импорт CSV](#импорт-csv).
-- Таймфреймы: 1m, 5m, 15m, 1H, 4H, 1D, 1W. Прокрутите влево, чтобы загрузить более старую историю.
+- Таймфреймы: 1m, 5m, 15m, 30m, 1H, 4H, 1D, 1W. Прокрутите влево, чтобы загрузить более старую историю.
 - Типы графиков: свечи, полые свечи, бары (OHLC), линия, область и Heikin Ashi с обычной, логарифмической или процентной ценовой шкалой. Каждый график в раскладке хранит свои настройки. Heikin Ashi меняет только отрисовку баров: индикаторы, скрипты, бэктесты, алерты и инструменты агента по-прежнему используют реальные цены, а легенда показывает значения Heikin Ashi отдельной строкой.
 - 36 индикаторов, на графике их может быть сколько угодно: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator и другие. Каждый параметр можно изменить.
 - Ichimoku Cloud с облаком, нарисованным впереди последней свечи, и профиль объёма по видимым барам, который отмечает точку контроля и область стоимости. Профиль обновляется при прокрутке и масштабировании.

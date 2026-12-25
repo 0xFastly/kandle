@@ -2,7 +2,7 @@ import { AlpacaSource } from './alpaca';
 import { BinanceSource } from './binance';
 import { BybitSource } from './bybit';
 import { CoinbaseSource } from './coinbase';
-import { ccxtExchangeFromSourceId, createCcxtSources, dynamicCcxtSource } from './ccxt';
+import { ccxtExchangeFromSourceId, createCcxtSources, dynamicCcxtSource, hasCcxtBackend, isCcxtBackedSource } from './ccxt';
 import { CsvSource } from './csv';
 import { keyStore } from './keys';
 import { KrakenSource } from './kraken';
@@ -26,6 +26,16 @@ export const SOURCES: readonly DataSource[] = [
   new PolygonSource(),
   new CsvSource(),
 ];
+
+/**
+ * The sources to list in menus. CCXT sources are left out when there is no backend for them,
+ * except the one the chart is on. `findSource` still resolves all of them.
+ */
+export function offeredSources(activeId = ''): readonly DataSource[] {
+  if (hasCcxtBackend()) return SOURCES;
+  const active = ccxtExchangeFromSourceId(activeId) ? 'ccxt' : activeId;
+  return SOURCES.filter((s) => s.id === active || !isCcxtBackedSource(s.id));
+}
 
 /** Markets a source covers; sources that do not say are crypto exchanges. */
 export function sourceMarkets(source: DataSource): readonly MarketType[] {
