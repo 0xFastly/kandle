@@ -2,7 +2,7 @@ import { h, ICONS } from './dom';
 import { createModal } from './modal';
 import { displayName, searchSymbols } from '../data/search';
 import { ccxtExchangeFromSourceId, ccxtExchangeLabel } from '../data/ccxt';
-import { SOURCES, getSource, hasKey, loadSymbols, sourceMarkets } from '../data/sources';
+import { getSource, hasKey, loadSymbols, offeredSources, sourceMarkets } from '../data/sources';
 import { errorMessage } from '../data/http';
 import { keyStore } from '../data/keys';
 import type { DataSource, SymbolMeta } from '../data/types';
@@ -62,7 +62,7 @@ export function createSymbolSearch(options: SymbolSearchOptions) {
   const renderTabs = () => {
     const extraExchange = ccxtExchangeFromSourceId(sourceId);
     tabs.replaceChildren(
-      ...SOURCES.map((s) => {
+      ...offeredSources(sourceId).map((s) => {
         const extra = s.id === 'ccxt' ? extraExchange : null;
         const active = s.id === sourceId || extra !== null;
         const label = extra ? ccxtExchangeLabel(extra) : s.name;

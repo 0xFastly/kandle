@@ -14,6 +14,8 @@ The base URL is chosen in this order:
 2. `VITE_CCXT_API_BASE` at build time. This is the only place an arbitrary `https://` backend URL is accepted.
 3. `/api/ccxt`.
 
+A static host has no `/api/ccxt`. Build with `VITE_CCXT_SAME_ORIGIN=false` and the CCXT sources are listed only when `ccxtApi` or `VITE_CCXT_API_BASE` names a backend. The hosted copy on GitHub Pages is built this way.
+
 The default is an absolute path. A subpath build (`BASE_PATH=/kandle/`) still requests `/api/ccxt` on the same origin, so the page and the API can share an origin and avoid browser CORS.
 
 `ccxtApi` on a page or a shared link may only be:

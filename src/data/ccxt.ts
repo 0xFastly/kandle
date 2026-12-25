@@ -265,6 +265,17 @@ export function ccxtApiBase(search?: string, envValue: string | undefined = impo
   return '/api/ccxt';
 }
 
+/**
+ * False on a static host with no API of its own (`VITE_CCXT_SAME_ORIGIN=false`, set by the
+ * Pages workflow) until a backend is named with `ccxtApi` or `VITE_CCXT_API_BASE`.
+ */
+export function hasCcxtBackend(search: string = windowSearch()): boolean {
+  if (import.meta.env.VITE_CCXT_SAME_ORIGIN !== 'false') return true;
+  const query = new URLSearchParams(search).get('ccxtApi');
+  if (query && normalizeCcxtQueryBase(query)) return true;
+  return normalizeCcxtBase(import.meta.env.VITE_CCXT_API_BASE ?? '') !== null;
+}
+
 export interface CcxtExchangeList {
   exchanges: string[];
   /** Lowercase id from `default` when it is one of `exchanges`, otherwise the first id. */
@@ -571,7 +582,12 @@ export class CcxtSource implements DataSource {
       provider: this.name,
       fetch: this.fetchFn,
       limiter: this.limiter,
-      classify: (status, body) => classifyCcxt(status, body, this.name),
+      classify: (status, body) => {
+        const problem = classifyCcxt(status, body, this.name);
+        // A bare 404 before any market list has loaded means there is no backend at this address.
+        if (status !== 404 || errorText(body) || this.marketsCache) return problem;
+        return { kind: 'not-found', message: `${this.name} needs a CCXT backend that you run, and none answered. See docs/ccxt.md.` };
+      },
     });
   }
 
