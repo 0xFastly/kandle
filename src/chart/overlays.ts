@@ -270,7 +270,8 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
       const x = Math.min(bounding.width - 4, Math.max(width + 4, right - 8)) + ox;
       figures.push(textFig(x, labelTop, item.text, 'right', 'top', item.color, ZONE.pill));
     } else {
-      figures.push(textFig(left + 8 + ox, labelTop, item.text, 'left', 'top', item.color, ZONE.pill));
+      const x = compact ? 6 + ox : left + 8 + ox;
+      figures.push(textFig(x, labelTop, item.text, 'left', 'top', item.color, ZONE.pill));
     }
   }
   return figures;
