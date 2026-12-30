@@ -41,6 +41,56 @@ describe('share links: round trips', () => {
     expect(back.chart).toEqual(chart);
   });
 
+  it('keep a drawing style and still read a link that has none', async () => {
+    const drawings = [
+      { name: 'rectangle', points: [{ timestamp: T0, value: 45790 }, { timestamp: T0 + H, value: 45951 }], style: { c: '#14b8a6', fc: 'rgba(20, 184, 166, 0.18)' } },
+      { name: 'horizontalStraightLine', points: [{ timestamp: T0, value: 45000 }], text: 'Support' },
+    ];
+    const chart = pickShared(snapshot({ drawings }), DEFAULT_INCLUDE).chart;
+    const wire = toWire(chart).d as unknown[][];
+    expect(wire[0][2]).toBeNull();
+    expect(wire[0][3]).toEqual({ c: '#14b8a6', fc: 'rgba(20, 184, 166, 0.18)' });
+    expect(wire[1]).toEqual(['horizontalStraightLine', [T0, 45000], 'Support']);
+    const back = await roundTrip(chart);
+    expect(back.chart.drawings).toEqual(drawings);
+  });
+
+  it('reads a two-element tuple, a text tuple and a style tuple from older links', () => {
+    const { chart, notes } = parseShared({
+      ...base,
+      d: [
+        ['segment', [T0, 1, T0 + H, 2]],
+        ['textNote', [T0, 3], 'Hold'],
+        ['rectangle', [T0, 4, T0 + H, 5], { c: '#ffffff', align: 'left', ignored: true }],
+      ],
+    });
+    expect(notes).toEqual([]);
+    expect(chart.drawings).toEqual([
+      { name: 'segment', points: [{ timestamp: T0, value: 1 }, { timestamp: T0 + H, value: 2 }] },
+      { name: 'textNote', points: [{ timestamp: T0, value: 3 }], text: 'Hold' },
+      { name: 'rectangle', points: [{ timestamp: T0, value: 4 }, { timestamp: T0 + H, value: 5 }], style: { c: '#ffffff', align: 'left' } },
+    ]);
+  });
+
+  it('still opens a share link written before drawing styles existed', () => {
+    const { chart, notes } = parseShared({
+      ...base,
+      d: [
+        ['segment', [T0, 10, T0 + H, 12]],
+        ['horizontalStraightLine', [T0, 11]],
+        ['textNote', [T0, 13], 'Hold'],
+        ['rectangle', [T0, 14, T0 + H, 15]],
+      ],
+    });
+    expect(notes).toEqual([]);
+    expect(chart.drawings).toEqual([
+      { name: 'segment', points: [{ timestamp: T0, value: 10 }, { timestamp: T0 + H, value: 12 }] },
+      { name: 'horizontalStraightLine', points: [{ timestamp: T0, value: 11 }] },
+      { name: 'textNote', points: [{ timestamp: T0, value: 13 }], text: 'Hold' },
+      { name: 'rectangle', points: [{ timestamp: T0, value: 14 }, { timestamp: T0 + H, value: 15 }] },
+    ]);
+  });
+
   it('keep every drawing type with its exact points and note text', async () => {
     const { chart } = pickShared(snapshot(), { ...DEFAULT_INCLUDE });
     const back = await roundTrip(chart);
@@ -222,6 +272,8 @@ describe('share links: hostile input', () => {
     expect(bad({ d: [['segment', [-1, 1]]] })).toThrow(/drawing time/);
     expect(bad({ d: [['segment', [T0, '1']]] })).toThrow(/drawing price/);
     expect(bad({ d: [['textNote', [T0, 1], { html: '<img>' }]] })).toThrow(/note/);
+    expect(bad({ d: [['segment', [T0, 1, T0 + H, 2], { c: 'red; }' }]] })).toThrow(/colour/);
+    expect(bad({ d: [['segment', [T0, 1, T0 + H, 2], null, { ls: 'wavy' }]] })).toThrow(/line style/);
     expect(bad({ x: [{ c: 42 }] })).toThrow(/a script must be text/);
     expect(bad({ x: [{ c: '   ' }] })).toThrow(/empty/);
     expect(bad({ x: ['plot(close)'] })).toThrow(/must be an object/);

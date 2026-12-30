@@ -61,6 +61,22 @@ describe('LayoutStore', () => {
     expect(storage.getItem(store.drawingsKey('binance', 'BTCUSDT'))).toBeNull();
   });
 
+  it('still loads drawings saved before styles existed', () => {
+    const storage = new MemoryStorage();
+    const store = new LayoutStore(storage, 'test');
+    storage.setItem(
+      store.drawingsKey('binance', 'BTCUSDT'),
+      JSON.stringify([
+        { name: 'segment', points: [{ timestamp: 1, value: 10 }, { timestamp: 2, value: 20 }] },
+        { name: 'textNote', points: [{ timestamp: 3, value: 30 }], text: 'hello' },
+      ]),
+    );
+    expect(store.loadDrawings('binance', 'BTCUSDT')).toEqual([
+      { name: 'segment', points: [{ timestamp: 1, value: 10 }, { timestamp: 2, value: 20 }] },
+      { name: 'textNote', points: [{ timestamp: 3, value: 30 }], text: 'hello' },
+    ]);
+  });
+
   it('drops malformed drawing records but keeps valid ones', () => {
     const storage = new MemoryStorage();
     const store = new LayoutStore(storage, 'test');

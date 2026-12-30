@@ -137,7 +137,7 @@ To run it from a clone instead, use `pnpm install && pnpm build` and point your 
 | `get_candles` | OHLCV bars by count or time range, optionally with indicator values per bar |
 | `add_indicator`, `remove_indicator`, `list_indicators` | Manage indicators and list the 36 available |
 | `add_compare`, `remove_compare` | Draw other symbols as lines over the main chart, with each one's change since the left edge |
-| `draw` | Trend line, horizontal line or ray, vertical line, ray, extended line, rectangle, Fibonacci retracement, text note, price range, all by price and time |
+| `draw` | Trend line, horizontal line or ray, vertical line, ray, extended line, shaded rectangle, Fibonacci retracement, text note, price range, all by price and time. Optional style sets colour, fill, dash and label placement |
 | `remove_drawing`, `clear_drawings` | Remove drawings |
 | `screenshot` | PNG of a chart, returned as an image |
 | `set_alert`, `list_alerts`, `remove_alert` | Alerts on price, drawn lines and indicators |
@@ -238,7 +238,7 @@ Keys stay in your browser and only go to that provider's API.
 - Chart types: candles, hollow candles, bars (OHLC), line, area and Heikin Ashi, with a normal, logarithmic or percent price scale. Each chart in a layout keeps its own. Heikin Ashi only changes how bars are drawn: indicators, scripts, backtests, alerts and the agent tools keep using the real prices, and the legend shows the Heikin Ashi values on their own line.
 - 36 indicators, with as many on the chart as you like: MA, EMA, SMA, WMA, HMA, Bollinger Bands, Donchian Channel, VWAP, Supertrend, Parabolic SAR, Ichimoku Cloud, Volume Profile, Volume, MACD, RSI, Stochastic RSI, KDJ, ATR, OBV, CCI, DMI/ADX, Williams %R, ROC, Momentum, TRIX, Awesome Oscillator and more. Every parameter can be edited.
 - Ichimoku Cloud with the cloud drawn ahead of the last candle, and a volume profile of the bars on screen that marks the point of control and the value area. The profile updates as you scroll and zoom.
-- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices.
+- Drawing tools: trend line, ray, extended line, horizontal line and ray, vertical line, parallel channel, rectangle, Fibonacci retracement, price range, text notes and price labels. Select a drawing to move it or delete it. An optional magnet snaps points to candle prices. A drawing can carry a colour, fill, dash and label. Rectangles can be shaded zones. See [Styled drawings](#styled-drawings).
 - Your symbol, timeframe, chart type, price scale, theme, indicators, and drawings (saved per symbol) come back when you reload.
 - Dark and light themes.
 - Keyboard shortcuts for most actions. Press `?` in the app to see them all.
@@ -692,6 +692,28 @@ https://kernel-hunter.github.io/kandle/?symbol=ETHUSDT&source=binance&tf=4h&ind=
 | `scale` | `normal`, `log`, `percent` | your own |
 
 It opens the same temporary view as a share link, with **Keep it** and **Back to my chart**. A value Kandle does not know shows an error and opens your own chart. Drawings, scripts and layouts need a normal share link.
+
+### Styled drawings
+
+A drawing inside a share link is `[name, [time, price, time, price, ...], text?, style?]`. Links written as two or three elements still open. When there is a style and no text, the style object is the third element. `style` uses these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `c` | Line, border and label colour, such as `#14a37a` or `rgba(20, 184, 166, 0.9)` |
+| `fc` | Fill colour |
+| `ls` | `solid`, `dashed` or `dotted` |
+| `align` or `side` | `left`, `right` or `auto` (the default). `align` wins when both are set |
+| `ox`, `oy` | Label offset in pixels |
+
+A horizontal line or ray uses `c` and `ls`, and its text is a label at the right end of the line, kept off the line. Nearby labels move apart so they do not cover each other.
+
+A shaded zone is a rectangle. `fc` is the fill, `c` is the border, and the text sits inside the zone:
+
+```json
+["rectangle", [1710000000000, 45790, 1710003600000, 45951], "5m Bull FVG 45,790-45,951", { "c": "#14b8a6", "fc": "rgba(20, 184, 166, 0.18)" }]
+```
+
+An embed (`?embed=1`) fits the price scale around every drawn level, with a little padding, and leaves room on the right for those labels. Agents draw the same overlays with `draw`, passing `text` and `style`.
 
 Agents can make links with the `get_share_link` tool. In the page, `await window.kandle.share({ include: { scripts: true } })` returns the URL.
 

@@ -27,7 +27,7 @@ interface Overlay {
   id: string;
   name: string;
   points: Array<{ timestamp: number; value: number }>;
-  extendData?: { text?: string };
+  extendData?: { text?: string; style?: { c?: string; ls?: string } };
   currentStep: number;
 }
 
@@ -95,9 +95,10 @@ function setup(overrides: Partial<HostEnv> = {}) {
     fetchCandles: vi.fn(async (_s, _sym, _tf, { before }) =>
       Array.from({ length: 10 }, (_, i) => ({ time: (before ?? T0) - (10 - i) * H, open: 1, high: 2, low: 0.5, close: 1.5, volume: 1 })),
     ),
-    draw: vi.fn((name, points, text) => {
+    draw: vi.fn((name, points, text, style) => {
       const id = `ov${++n}`;
-      main.overlays.push({ id, name, points, currentStep: -1, ...(text ? { extendData: { text } } : {}) });
+      const extendData = { ...(text ? { text } : {}), ...(style ? { style } : {}) };
+      main.overlays.push({ id, name, points, currentStep: -1, ...(text || style ? { extendData } : {}) });
       return id;
     }),
     removeDrawing: (id) => {
@@ -245,6 +246,21 @@ describe('bridge handlers', () => {
     await expect(call(handlers, 'draw', { type: 'spiral', points: [{ price: 1 }] })).rejects.toThrow(/Unknown drawing type/);
     await expect(call(handlers, 'draw', { type: 'text', points: [{ time: T0, price: 1 }] })).rejects.toThrow(/need text/);
     expect(line.id).toBe('ov1');
+  });
+
+  it('draws a styled line and keeps the style on the chart', async () => {
+    const { handlers, env } = setup();
+    const style = { c: '#f23645', ls: 'dashed' as const };
+    const drawn = await call(handlers, 'draw', {
+      type: 'horizontal_line',
+      points: [{ price: 120 }],
+      text: 'R1',
+      style,
+    });
+    expect(env.draw).toHaveBeenLastCalledWith('horizontalStraightLine', [{ timestamp: T0 + 49 * H, value: 120 }], 'R1', style);
+    expect(drawn).toMatchObject({ type: 'horizontal_line', text: 'R1', style });
+    const state = await call(handlers, 'get_chart_state');
+    expect(state.drawings[0].style).toEqual(style);
   });
 
   it('gives the agent only a little drawing text, marked as untrusted', async () => {

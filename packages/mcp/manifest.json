@@ -70,7 +70,7 @@
     },
     {
       "name": "draw",
-      "description": "Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. Returns the drawing id."
+      "description": "Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. style sets colour (c), fill (fc), line style (ls: solid, dashed, dotted), label side (align or side: left, right, auto) and label offsets (ox, oy). A rectangle with fc is a shaded zone and text is its label. Returns the drawing id."
     },
     {
       "name": "remove_drawing",

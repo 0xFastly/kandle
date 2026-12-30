@@ -1,4 +1,13 @@
 import { registerOverlay, type OverlayFigure } from 'klinecharts';
+import {
+  CHART_FONT,
+  formatPrice,
+  lineFigureStyle,
+  placeLineLabels,
+  readExtend,
+  type LineLabel,
+} from './drawingStyle';
+import { DEFAULT_RECT, ZONE, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
 
 export interface DrawingTool {
   /** Chart engine overlay name. */
@@ -27,7 +36,10 @@ export const DRAWING_TOOLS: readonly DrawingTool[] = [
   { overlay: 'priceLine', label: 'Price label', icon: svg('<path d="M3 14h12"/><path d="M15 10h6v8h-6z"/>') },
 ];
 
-const ACCENT = '#2f80ed';
+const ACCENT = DEFAULT_RECT.border;
+const DRAWINGS = 'drawings';
+const H_LINES = new Set(['horizontalStraightLine', 'horizontalRayLine']);
+const LABEL_HEIGHT = 16;
 
 const FIB_LEVELS: Array<[number, string]> = [
   [0, 'rgb(138, 146, 158)'],
@@ -55,12 +67,125 @@ function barsBetween(a: number | undefined, b: number | undefined, period: { typ
   return Math.round((b - a) / (unit * period.span));
 }
 
+function textStyle(color: string, background = 'transparent', size = 12) {
+  const filled = background !== 'transparent';
+  return {
+    color,
+    size,
+    family: CHART_FONT,
+    weight: 'normal' as const,
+    backgroundColor: background,
+    borderRadius: filled ? 3 : 0,
+    paddingLeft: filled ? 6 : 0,
+    paddingRight: filled ? 6 : 0,
+    paddingTop: filled ? 3 : 0,
+    paddingBottom: filled ? 3 : 0,
+    borderSize: 0,
+  };
+}
+
+function textFig(x: number, y: number, text: string, align: 'left' | 'right' | 'center', baseline: 'top' | 'middle' | 'bottom', color: string, background = 'transparent', size = 12): OverlayFigure {
+  return {
+    type: 'text',
+    ignoreEvent: true,
+    attrs: { x, y, text, align, baseline },
+    styles: textStyle(color, background, size),
+  };
+}
+
+interface FigureHost {
+  coordinates: Array<{ x: number; y: number }>;
+  overlay: {
+    id: string;
+    name: string;
+    currentStep: number;
+    points: Array<{ timestamp?: number; value?: number }>;
+    extendData?: unknown;
+  };
+  bounding: { width: number; height: number };
+  chart: {
+    getStyles: () => { overlay: { line: { color: string } } };
+    getSymbol: () => { pricePrecision?: number } | null;
+    getOverlays: (filter: { groupId: string }) => FigureHost['overlay'][];
+    getIndicators?: (filter: { name: string }) => unknown[];
+  };
+  yAxis: { convertToPixel: (value: number) => number } | null;
+}
+
+function labelledLines(chart: FigureHost['chart'], yAxis: NonNullable<FigureHost['yAxis']>): LineLabel[] {
+  const out: LineLabel[] = [];
+  for (const overlay of chart.getOverlays({ groupId: DRAWINGS })) {
+    if (!H_LINES.has(overlay.name) || overlay.currentStep !== -1) continue;
+    const ext = readExtend(overlay.extendData);
+    if (!ext.text && !ext.style) continue;
+    const price = overlay.points[0]?.value;
+    if (price === undefined) continue;
+    const y = yAxis.convertToPixel(price);
+    if (!Number.isFinite(y)) continue;
+    out.push({ id: overlay.id, y });
+  }
+  return out;
+}
+
+/** Horizontal line or ray: colour, dash, and a label at the right end kept off the line. */
+function horizontalFigures({ coordinates, overlay, bounding, chart, yAxis }: FigureHost): OverlayFigure[] {
+  if (coordinates.length < 1 || !Number.isFinite(coordinates[0].y)) return [];
+  const ext = readExtend(overlay.extendData);
+  const y = coordinates[0].y;
+  const xStart = overlay.name === 'horizontalRayLine' ? coordinates[0].x : 0;
+  const goesRight = overlay.name !== 'horizontalRayLine' || !coordinates[1] || coordinates[0].x < coordinates[1].x;
+  const xEnd = goesRight ? bounding.width : 0;
+  const color = ext.style?.c ?? chart.getStyles().overlay.line.color;
+  const dash = lineFigureStyle(ext.style?.ls);
+  const precision = chart.getSymbol()?.pricePrecision ?? 2;
+  const priceValue = overlay.points[0]?.value;
+  const label = ext.text || (ext.style && priceValue !== undefined ? formatPrice(priceValue, precision) : '');
+  const figures: OverlayFigure[] = [{ type: 'line', attrs: { coordinates: [{ x: xStart, y }, { x: xEnd, y }] }, styles: { color, size: 1, ...dash } }];
+  if (!label) return figures;
+  let top = y - 3 - LABEL_HEIGHT;
+  if (yAxis) {
+    const slots = labelledLines(chart, yAxis);
+    if (!slots.some((slot) => slot.id === overlay.id)) slots.push({ id: overlay.id, y });
+    top = placeLineLabels(slots, LABEL_HEIGHT).get(overlay.id) ?? top;
+  }
+  const ox = ext.style?.ox ?? 0;
+  const oy = ext.style?.oy ?? 0;
+  figures.push(textFig(Math.max(xStart, xEnd) - 8 + ox, top + oy, label, 'right', 'top', ZONE.pillText, ZONE.pill));
+  return figures;
+}
+
 let registered = false;
 
 /** Registers drawing overlays that the chart engine does not ship. Safe to call more than once. */
 export function registerCustomOverlays(): void {
   if (registered) return;
   registered = true;
+  registerZoneFills();
+
+  registerOverlay({
+    name: 'horizontalStraightLine',
+    totalStep: 2,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: (params) => horizontalFigures(params as FigureHost),
+  });
+
+  registerOverlay({
+    name: 'horizontalRayLine',
+    totalStep: 3,
+    needDefaultPointFigure: true,
+    needDefaultXAxisFigure: true,
+    needDefaultYAxisFigure: true,
+    createPointFigures: (params) => horizontalFigures(params as FigureHost),
+    performEventPressedMove: ({ points, performPoint }) => {
+      points[0].value = performPoint.value;
+      if (points[1]) points[1].value = performPoint.value;
+    },
+    performEventMoveForDrawing: ({ currentStep, points, performPoint }) => {
+      if (currentStep === 2) points[0].value = performPoint.value;
+    },
+  });
 
   registerOverlay({
     name: 'rectangle',
@@ -68,16 +193,32 @@ export function registerCustomOverlays(): void {
     needDefaultPointFigure: true,
     needDefaultXAxisFigure: true,
     needDefaultYAxisFigure: true,
-    createPointFigures: ({ coordinates }): OverlayFigure[] => {
+    createPointFigures: ({ coordinates, overlay, chart }): OverlayFigure[] => {
       if (coordinates.length < 2) return [];
       const [a, b] = coordinates;
-      return [
-        {
-          type: 'rect',
-          attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
-          styles: { style: 'stroke_fill', color: 'rgba(47, 128, 237, 0.14)', borderColor: ACCENT, borderSize: 1 },
-        },
-      ];
+      const ext = readExtend(overlay.extendData);
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const width = Math.abs(b.x - a.x);
+      const height = Math.abs(b.y - a.y);
+      const border = rectBorder(ext.style);
+      const dash = lineFigureStyle(ext.style?.ls);
+      const figures: OverlayFigure[] = [];
+      if (!zoneFillsActive(chart)) {
+        figures.push({ type: 'rect', attrs: { x, y, width, height }, styles: { style: 'fill', color: rectFill(ext.style) } });
+      } else {
+        figures.push({ type: 'rect', attrs: { x, y, width, height }, styles: { style: 'fill', color: 'rgba(0,0,0,0)' } });
+      }
+      figures.push({
+        type: 'rect',
+        ignoreEvent: true,
+        attrs: { x, y, width, height },
+        styles: { style: 'stroke', color: 'transparent', borderColor: border, borderSize: 1, borderStyle: dash.style, borderDashedValue: dash.dashedValue ?? [2, 2] },
+      });
+      if (ext.text) {
+        figures.push(textFig(x + 8 + (ext.style?.ox ?? 0), y + height / 2 + (ext.style?.oy ?? 0), ext.text, 'left', 'middle', ZONE.pillText, ZONE.pill));
+      }
+      return figures;
     },
   });
 
@@ -120,8 +261,8 @@ export function registerCustomOverlays(): void {
         figures.push({
           type: 'text',
           ignoreEvent: true,
-          attrs: { x: startX + 4, y: y - 2, text: `${level} (${value.toFixed(precision)})`, align: 'left', baseline: 'bottom' },
-          styles: { color, size: 11, backgroundColor: 'transparent', paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0, borderSize: 0 },
+          attrs: { x: startX + 4, y: y - 2, text: `${level} (${formatPrice(value, precision)})`, align: 'left', baseline: 'bottom' },
+          styles: { ...textStyle(color, 'transparent', 11) },
         });
       });
       return figures;
@@ -143,6 +284,7 @@ export function registerCustomOverlays(): void {
           styles: {
             color: '#ffffff',
             size: 13,
+            family: CHART_FONT,
             backgroundColor: ACCENT,
             borderRadius: 4,
             paddingLeft: 8,
@@ -210,6 +352,7 @@ export function registerCustomOverlays(): void {
           styles: {
             color: '#ffffff',
             size: 12,
+            family: CHART_FONT,
             backgroundColor: `rgb(${color})`,
             borderRadius: 3,
             paddingLeft: 6,

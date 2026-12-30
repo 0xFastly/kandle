@@ -423,6 +423,7 @@ button:disabled {
 .chart {
   position: absolute;
   inset: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .loading {

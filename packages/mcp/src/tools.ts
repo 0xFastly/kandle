@@ -68,6 +68,20 @@ const point = z.object({
   price: z.number().finite().describe('Price level'),
 });
 
+const COLOUR = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}(?:\.\d+)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-zA-Z]{1,24})$/;
+
+const drawingStyle = z
+  .object({
+    c: z.string().regex(COLOUR, 'c must be a hex, rgb, hsl or named colour').optional().describe('Stroke, line and label colour'),
+    fc: z.string().regex(COLOUR, 'fc must be a hex, rgb, hsl or named colour').optional().describe('Fill colour'),
+    ls: z.enum(['solid', 'dashed', 'dotted']).optional().describe('Line style'),
+    side: z.enum(['left', 'right', 'auto']).optional().describe('Label side. align wins when both are set'),
+    align: z.enum(['left', 'right', 'auto']).optional().describe('Label side. auto uses the side of the box with fewer candles'),
+    ox: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, horizontal'),
+    oy: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, vertical'),
+  })
+  .strict();
+
 export const schemas = {
   get_bridge_status: z.object({}),
   get_chart_state: z.object({ pane }),
@@ -128,7 +142,8 @@ export const schemas = {
       .min(1)
       .max(3)
       .describe('Anchor points. Horizontal line, horizontal ray, vertical line and text take 1 point; the others take 2.'),
-    text: z.string().max(280).optional().describe('Label for text notes'),
+    text: z.string().max(280).optional().describe('Note, zone label, or right-edge line label'),
+    style: drawingStyle.optional().describe('Colour, fill, dash and label placement'),
   }),
   remove_drawing: z.object({ id: z.string().min(1).max(80).describe('Drawing id from get_chart_state or draw') }),
   clear_drawings: z.object({}),
@@ -298,7 +313,7 @@ export const TOOLS: readonly ToolDef[] = [
     name: 'draw',
     title: 'Draw',
     description:
-      'Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. Returns the drawing id.',
+      'Draws on the main chart by price and time: trend_line, horizontal_line, horizontal_ray, vertical_line, ray, extended_line, rectangle, fib (retracement from the first point to the second), text (a note at a point) or price_range. style sets colour (c), fill (fc), line style (ls: solid, dashed, dotted), label side (align or side: left, right, auto) and label offsets (ox, oy). A rectangle with fc is a shaded zone and text is its label. Returns the drawing id.',
     method: 'draw',
   },
   { name: 'remove_drawing', title: 'Remove drawing', description: 'Removes one drawing by id.', method: 'remove_drawing', destructive: true },

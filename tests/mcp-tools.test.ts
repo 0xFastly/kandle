@@ -154,6 +154,8 @@ describe('argument preparation', () => {
     expect(() => prepareArgs('get_candles', { from: Date.UTC(2026, 9, 2), to: Date.UTC(2026, 9, 1) })).toThrow(/before/);
     expect(() => prepareArgs('remove_indicator', {})).toThrow(/id or name/);
     expect(() => prepareArgs('draw', { type: 'trend_line', points: [{ price: 1 }] })).toThrow(/needs 2 points/);
+    expect(schemas.draw.parse({ type: 'rectangle', points: [{ time: 1, price: 1 }, { time: 2, price: 2 }], style: { c: '#14b8a6', fc: 'rgba(20, 184, 166, 0.18)' } }).style).toEqual({ c: '#14b8a6', fc: 'rgba(20, 184, 166, 0.18)' });
+    expect(schemas.draw.safeParse({ type: 'rectangle', points: [{ time: 1, price: 1 }, { time: 2, price: 2 }], style: { ls: 'wavy' } }).success).toBe(false);
     expect(() => prepareArgs('draw', { type: 'trend_line', points: [{ price: 1, time: 1 }, { price: 2 }] })).toThrow(/time on both/);
     expect(() => prepareArgs('draw', { type: 'text', points: [{ price: 1, time: 1 }] })).toThrow(/need text/);
     expect(() => prepareArgs('set_alert', { type: 'price' })).toThrow(/need a level/);
