@@ -23,7 +23,7 @@ export interface DrawingRecord {
   name: string;
   points: DrawingPoint[];
   text?: string;
-  /** Colour, dash, fill and label placement. Absent on drawings made before styles. */
+  /** Colour, dash, fill, label placement and position-box targets. Absent on drawings made before styles. */
   style?: DrawingStyle;
 }
 

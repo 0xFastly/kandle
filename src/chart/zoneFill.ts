@@ -5,7 +5,7 @@
  * and labels afterwards.
  */
 import { registerIndicator, type Chart } from 'klinecharts';
-import { chartCanvasTone, chartTheme, readExtend, type ChartTheme, type DrawingStyle } from './drawingStyle';
+import { chartCanvasTone, chartTheme, isPositionOverlay, readExtend, type ChartTheme, type DrawingStyle } from './drawingStyle';
 
 export const ZONE_FILLS = 'KANDLE_ZONE_FILLS';
 const DRAWINGS = 'drawings';
@@ -15,7 +15,38 @@ const PANE = 'candle_pane';
 export const ZONE = {
   pill: '#1f2937',
   pillText: '#f8fafc',
+  profit: '#14a37a',
+  profitFill: 'rgba(10, 72, 56, 0.55)',
+  risk: '#f23645',
+  riskFill: 'rgba(92, 26, 36, 0.5)',
+  entry: 'rgba(255, 255, 255, 0.95)',
+  labelProfit: '#3dcc9a',
+  labelRisk: '#ff8b98',
 } as const;
+
+/** Position colours for the current theme. Profit stays green and risk stays red on both sides. */
+export function positionColors(theme: 'dark' | 'light' = chartTheme()) {
+  if (theme === 'light') {
+    return {
+      profit: '#0b7a5a',
+      profitFill: 'rgba(11, 122, 90, 0.18)',
+      risk: '#c62828',
+      riskFill: 'rgba(198, 40, 40, 0.16)',
+      entry: 'rgba(28, 33, 40, 0.9)',
+      labelProfit: '#3dcc9a',
+      labelRisk: '#ff8b98',
+    };
+  }
+  return {
+    profit: ZONE.profit,
+    profitFill: ZONE.profitFill,
+    risk: ZONE.risk,
+    riskFill: ZONE.riskFill,
+    entry: ZONE.entry,
+    labelProfit: ZONE.labelProfit,
+    labelRisk: ZONE.labelRisk,
+  };
+}
 
 export const DEFAULT_RECT = {
   fill: 'rgba(47, 128, 237, 0.18)',
@@ -75,6 +106,16 @@ function drawZoneFills({ ctx, chart }: { ctx: CanvasRenderingContext2D; chart: C
       const a = toPixel(chart, points[0]?.timestamp, points[0]?.value);
       const b = toPixel(chart, points[1]?.timestamp, points[1]?.value);
       if (a && b) fillBox(ctx, a.x, a.y, b.x, b.y, rectFill(style, chartCanvasTone(chart)));
+    } else if (isPositionOverlay(overlay.name) && points.length >= 3) {
+      const colors = positionColors();
+      const entry = toPixel(chart, points[0]?.timestamp, points[0]?.value);
+      const target = toPixel(chart, points[1]?.timestamp, points[1]?.value);
+      const stop = toPixel(chart, points[2]?.timestamp ?? points[1]?.timestamp, points[2]?.value);
+      if (!entry || !target || !stop) continue;
+      const left = Math.min(entry.x, target.x);
+      const right = Math.max(entry.x, target.x);
+      fillBox(ctx, left, entry.y, right, target.y, style?.fc ?? colors.profitFill);
+      fillBox(ctx, left, entry.y, right, stop.y, colors.riskFill);
     }
   }
   return true;

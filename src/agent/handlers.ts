@@ -124,10 +124,19 @@ export const DRAWING_OVERLAYS: Record<string, string> = {
   fib: 'fibRetracement',
   text: 'textNote',
   price_range: 'priceRange',
+  long_position: 'longPosition',
+  short_position: 'shortPosition',
 };
 
 const OVERLAY_TYPES: Record<string, string> = Object.fromEntries(Object.entries(DRAWING_OVERLAYS).map(([k, v]) => [v, k]));
 const ONE_POINT = new Set(['horizontal_line', 'horizontal_ray', 'vertical_line', 'text']);
+const THREE_POINT = new Set(['long_position', 'short_position']);
+
+function pointsNeeded(type: string): number {
+  if (THREE_POINT.has(type)) return 3;
+  if (ONE_POINT.has(type)) return 1;
+  return 2;
+}
 const DRAWINGS_GROUP = 'drawings';
 const MAX_BARS = 5000;
 
@@ -566,8 +575,8 @@ export function createHandlers(env: HostEnv): Record<BridgeMethod, Handler> {
       if (!Array.isArray(rawPoints) || rawPoints.length === 0) throw new Error('points must be a non-empty list');
       const bars = pane.chart().getDataList();
       const lastTime = bars[bars.length - 1]?.timestamp;
-      const need = ONE_POINT.has(type) ? 1 : 2;
-      if (rawPoints.length < need) throw new Error(`${type} needs ${need} points`);
+      const need = pointsNeeded(type);
+      if (rawPoints.length < need) throw new Error(`${type} needs ${need} point${need === 1 ? '' : 's'}`);
       const points: DrawingPoint[] = rawPoints.slice(0, need).map((p: unknown, i: number) => {
         const r = (p ?? {}) as Record<string, unknown>;
         const price = num(r, 'price');

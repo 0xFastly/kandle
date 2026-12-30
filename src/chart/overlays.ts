@@ -1,17 +1,26 @@
 import { registerOverlay, type OverlayFigure } from 'klinecharts';
 import {
   CHART_FONT,
+  barMsOf,
+  constrainPosition,
   fitZoneLabel,
   formatPrice,
+  labelAlignOf,
+  labelSide,
   legendClearance,
   legendRowCount,
+  levelLabel,
   lineFigureStyle,
   placeLineLabels,
+  positionSpan,
+  positionView,
   readExtend,
+  summaryText,
+  type AnchorPoint,
   type LineLabel,
 } from './drawingStyle';
 import { chartCanvasTone } from './drawingStyle';
-import { DEFAULT_RECT, ZONE, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
+import { DEFAULT_RECT, ZONE, positionColors, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
 
 export interface DrawingTool {
   /** Chart engine overlay name. */
@@ -34,6 +43,8 @@ export const DRAWING_TOOLS: readonly DrawingTool[] = [
   { overlay: 'verticalStraightLine', label: 'Vertical line', shortcut: 'KeyV', icon: svg('<path d="M12 2v20"/>') },
   { overlay: 'parallelStraightLine', label: 'Parallel channel', icon: svg('<path d="M3 16 17 4M7 20 21 8"/>') },
   { overlay: 'rectangle', label: 'Rectangle', shortcut: 'KeyB', icon: svg('<rect x="4" y="6" width="16" height="12" rx="1"/>') },
+  { overlay: 'longPosition', label: 'Long position', shortcut: 'KeyU', icon: svg('<rect x="3" y="4" width="13" height="9" fill="currentColor" opacity=".28" stroke="none"/><rect x="3" y="4" width="13" height="16" rx="1"/><path d="M3 13h13"/><path d="M19 14V7M16.8 9.2 19 7l2.2 2.2"/>') },
+  { overlay: 'shortPosition', label: 'Short position', shortcut: 'KeyD', icon: svg('<rect x="3" y="10" width="13" height="10" fill="currentColor" opacity=".28" stroke="none"/><rect x="3" y="4" width="13" height="16" rx="1"/><path d="M3 10h13"/><path d="M19 10v7M16.8 14.8 19 17l2.2-2.2"/>') },
   { overlay: 'fibRetracement', label: 'Fibonacci retracement', shortcut: 'KeyF', icon: svg('<path d="M3 5h18M3 10h18M3 14h18M3 19h18" stroke-dasharray="2 2"/><path d="M5 19 19 5"/>') },
   { overlay: 'priceRange', label: 'Price range', shortcut: 'KeyP', icon: svg('<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4"/><path d="M4 4h16M4 20h16" opacity=".5"/>') },
   { overlay: 'textNote', label: 'Text note', shortcut: 'KeyN', icon: svg('<path d="M6 6h12M12 6v13M9 19h6"/>') },
@@ -124,6 +135,7 @@ interface FigureHost {
     getSymbol: () => { pricePrecision?: number } | null;
     getOverlays: (filter: { groupId: string }) => FigureHost['overlay'][];
     getIndicators?: (filter?: { name?: string; paneId?: string }) => Array<{ name?: string; calcParams?: unknown[] }>;
+    getDataList: () => Array<{ timestamp: number; high: number; low: number }>;
   };
   yAxis: { convertToPixel: (value: number) => number } | null;
 }
@@ -168,6 +180,109 @@ function horizontalFigures({ coordinates, overlay, bounding, chart, yAxis }: Fig
   const oy = ext.style?.oy ?? 0;
   figures.push(textFig(Math.max(xStart, xEnd) - 8 + ox, top + oy, label, 'right', 'top', ZONE.pillText, ZONE.pill));
   return figures;
+}
+
+function measure(text: string, size: number): number {
+  return Math.ceil(text.length * size * 0.56);
+}
+
+function boxRect(x1: number, y1: number, x2: number, y2: number, color: string, stroke: boolean): OverlayFigure {
+  return {
+    type: 'rect',
+    ignoreEvent: stroke,
+    attrs: { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) },
+    styles: stroke
+      ? { style: 'stroke', color: 'transparent', borderColor: color, borderSize: 1, borderStyle: 'solid' }
+      : { style: 'fill', color },
+  };
+}
+
+function levelLine(x1: number, x2: number, y: number, color: string): OverlayFigure {
+  return { type: 'line', attrs: { coordinates: [{ x: x1, y }, { x: x2, y }] }, styles: { color, size: 1, ...lineFigureStyle('dashed') } };
+}
+
+/** Long or short position: profit zone, risk zone, intermediate targets and the summary pill. */
+function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: FigureHost): OverlayFigure[] {
+  if (coordinates.length < 3) return [];
+  const [entryC, targetC, stopC] = coordinates;
+  const entry = overlay.points[0]?.value;
+  const target = overlay.points[1]?.value;
+  const stop = overlay.points[2]?.value;
+  if (entry === undefined || target === undefined || stop === undefined) return [];
+  const ext = readExtend(overlay.extendData);
+  const side = overlay.name === 'shortPosition' ? 'short' : 'long';
+  const view = positionView({ side, entry, target, stop, steps: ext.style?.tps, targetLabel: ext.style?.targetLabel });
+  const left = Math.min(entryC.x, targetC.x);
+  const right = Math.max(entryC.x, targetC.x);
+  const precision = chart.getSymbol()?.pricePrecision ?? 2;
+  const price = (value: number) => formatPrice(value, precision);
+  const colors = positionColors();
+  const profit = ext.style?.c ?? colors.profit;
+  const behind = zoneFillsActive(chart);
+  const top = Math.min(targetC.y, stopC.y, entryC.y);
+  const bottom = Math.max(targetC.y, stopC.y, entryC.y);
+  const figures: OverlayFigure[] = [
+    { type: 'rect', attrs: { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) }, styles: { style: 'fill', color: 'rgba(0,0,0,0)' } },
+  ];
+  if (!behind) {
+    figures.push(boxRect(left, entryC.y, right, targetC.y, ext.style?.fc ?? colors.profitFill, false));
+    figures.push(boxRect(left, entryC.y, right, stopC.y, colors.riskFill, false));
+  }
+  figures.push(boxRect(left, entryC.y, right, targetC.y, profit, true));
+  figures.push(boxRect(left, entryC.y, right, stopC.y, colors.risk, true));
+  figures.push({ type: 'line', attrs: { coordinates: [{ x: left, y: entryC.y }, { x: right, y: entryC.y }] }, styles: { color: colors.entry, size: 1.5, style: 'solid' } });
+
+  const start = overlay.points[0]?.timestamp ?? 0;
+  const end = overlay.points[1]?.timestamp ?? overlay.points[2]?.timestamp ?? start;
+  const candles = chart.getDataList().map((bar) => ({ timestamp: bar.timestamp, high: bar.high, low: bar.low }));
+  const band = Math.max(Math.abs(target - entry), Math.abs(stop - entry)) * 0.08;
+  const align = labelAlignOf(ext.style);
+  const ox = ext.style?.ox ?? 0;
+  const oy = ext.style?.oy ?? 0;
+  const yOf = (value: number) => {
+    if (!yAxis) return entryC.y;
+    const y = yAxis.convertToPixel(value);
+    return Number.isFinite(y) ? y : entryC.y;
+  };
+
+  const labels: Array<{ id: string; y: number; text: string; color: string; price: number }> = [];
+  for (const step of view.steps) {
+    labels.push({ id: step.label, y: yOf(step.price), text: levelLabel(step.label, price(step.price), step.pct, step.r), color: profit, price: step.price });
+  }
+  labels.push({ id: 'target', y: targetC.y, text: levelLabel(view.targetName, price(target), view.targetPct, view.rr), color: colors.labelProfit, price: target });
+  labels.push({ id: 'stop', y: stopC.y, text: levelLabel('Stop', price(stop), view.stopPct, -1, true), color: colors.labelRisk, price: stop });
+  const placed = placeLineLabels(labels.map((item) => ({ id: item.id, y: item.y })), 16, 3);
+
+  for (const step of view.steps) {
+    const y = yOf(step.price);
+    figures.push(levelLine(left, right, y, profit));
+  }
+  for (const item of labels) {
+    const where = labelSide(candles, start, end, item.price, align, band);
+    const labelTop = (placed.get(item.id) ?? item.y - 16) + oy;
+    if (where === 'right') figures.push(textFig(right - 8 + ox, labelTop, item.text, 'right', 'top', item.color, ZONE.pill));
+    else figures.push(textFig(left + 8 + ox, labelTop, item.text, 'left', 'top', item.color, ZONE.pill));
+  }
+
+  const summary = summaryText(ext.text ?? '', side, price(entry), view.rr);
+  const pillWidth = measure(summary, 12) + 16;
+  let pillX = right + 10;
+  if (pillX + pillWidth > bounding.width - 4) pillX = Math.max(right + 8, bounding.width - pillWidth - 4);
+  figures.push(textFig(pillX + ox, entryC.y + oy, summary, 'left', 'middle', ZONE.pillText, ZONE.pill));
+  return figures;
+}
+
+function placePosition(this: { name: string; extendData?: unknown }, params: { points: AnchorPoint[]; performPoint: AnchorPoint }): void {
+  const side = this.name === 'shortPosition' ? 'short' : 'long';
+  const ext = this.extendData;
+  const range = ext && typeof ext === 'object' ? (ext as { low?: number; high?: number }) : undefined;
+  const span = positionSpan(params.performPoint, side, barMsOf(ext), range);
+  if (!span) return;
+  params.points.splice(0, params.points.length, ...span);
+}
+
+function holdPositionEdge(this: { name: string }, params: { points: AnchorPoint[]; performPointIndex: number }): void {
+  constrainPosition(params.points, params.performPointIndex, this.name === 'shortPosition' ? 'short' : 'long');
 }
 
 let registered = false;
@@ -248,6 +363,19 @@ export function registerCustomOverlays(): void {
       return figures;
     },
   });
+
+  for (const name of ['longPosition', 'shortPosition'] as const) {
+    registerOverlay({
+      name,
+      totalStep: 2,
+      needDefaultPointFigure: true,
+      needDefaultXAxisFigure: false,
+      needDefaultYAxisFigure: false,
+      createPointFigures: (params) => positionFigures(params as FigureHost),
+      performEventMoveForDrawing: placePosition,
+      performEventPressedMove: holdPositionEdge,
+    });
+  }
 
   registerOverlay({
     name: 'fibRetracement',

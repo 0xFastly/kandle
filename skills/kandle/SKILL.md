@@ -88,9 +88,11 @@ Use replay to walk through history without seeing the future, for example to che
 
 `set_chart_style` changes how a pane draws its bars (`candles`, `hollow_candles`, `bars`, `line`, `area`, `heikin_ashi`) and its price scale (`normal`, `log`, `percent`). Use `log` for long histories. In `heikin_ashi` the screen shows averaged bars, but `get_candles`, indicator values and alerts are still the real OHLC, so quote those.
 
-## Zones
+## Zones and position boxes
 
 - A shaded zone is `draw` type `rectangle` with two corners, `text` as the label inside the zone, and `style` `{ "c": "#14b8a6", "fc": "rgba(20, 184, 166, 0.18)" }` for the border and fill.
+- A position box is `long_position` or `short_position` with three points: entry (start time and price), final target (end time and price) and stop (end time and price). The same tools are on the drawing toolbar (Alt+U and Alt+D): one click drops a 24-bar box at 2R, and the handles adjust the entry, target, stop and width. `text` is the name in the right-margin summary. `style.tps` is up to 8 intermediate targets `{ "price", "label"? }` strictly between entry and the final target, drawn nearest first. `style.align` is `left`, `right` or `auto` (the side with fewer candles). `style.targetLabel` renames the final target; otherwise it is TP2 when there is one step, and Target when there are none.
+- The summary shows the reward-to-risk ratio of the final target. Describe it as what is drawn. Do not tell the user to take the trade.
 
 ## Share links
 

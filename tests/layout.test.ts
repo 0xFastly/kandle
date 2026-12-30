@@ -79,6 +79,18 @@ describe('LayoutStore', () => {
     ]);
   });
 
+  it('round-trips a position box saved with a style', () => {
+    const store = new LayoutStore(new MemoryStorage(), 'test');
+    const drawing = {
+      name: 'shortPosition',
+      points: [{ timestamp: 1, value: 58.6 }, { timestamp: 2, value: 57.62 }, { timestamp: 2, value: 58.9 }],
+      text: 'SHORT',
+      style: { tps: [{ price: 58.16 }], align: 'auto' as const },
+    };
+    store.saveDrawings('binance', 'BTCUSDT', [drawing]);
+    expect(store.loadDrawings('binance', 'BTCUSDT')).toEqual([drawing]);
+  });
+
   it('still loads drawings saved before styles existed', () => {
     const storage = new MemoryStorage();
     const store = new LayoutStore(storage, 'test');

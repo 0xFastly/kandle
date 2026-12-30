@@ -2,24 +2,37 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CHART_FONT,
   EMBED_RIGHT_MARGIN,
+  POSITION_REWARD_R,
+  POSITION_RIGHT_MARGIN,
+  POSITION_RISK_FRACTION,
+  POSITION_SPAN_BARS,
   RANGE_PAD,
+  barMsOf,
   cappedMargin,
   chartFontPatch,
+  constrainPosition,
   contrastRatio,
   cssLuminance,
   fitPriceRange,
   fitZoneLabel,
+  fittedRisk,
   formatPrice,
+  labelSide,
   legendClearance,
   legendRowCount,
+  levelLabel,
   toneFromBackground,
   looksLikeStyle,
   parseDrawingStyle,
   placeLineLabels,
+  positionSpan,
+  positionView,
   rightMargin,
+  summaryText,
+  takeProfitSteps,
   type FitRange,
 } from '../src/chart/drawingStyle';
-import { DEFAULT_RECT, LIGHT_RECT_FILL, ZONE, defaultRectOn, rectFill } from '../src/chart/zoneFill';
+import { DEFAULT_RECT, LIGHT_RECT_FILL, ZONE, defaultRectOn, positionColors, rectFill } from '../src/chart/zoneFill';
 
 vi.mock('klinecharts', () => ({ registerIndicator: vi.fn(), registerOverlay: vi.fn() }));
 
@@ -111,6 +124,9 @@ describe('embed price range and margin', () => {
     expect(narrow).toBeLessThan(EMBED_RIGHT_MARGIN);
     expect(390 - narrow).toBeGreaterThan(390 * 0.7);
     expect(cappedMargin(EMBED_RIGHT_MARGIN, 1280)).toBe(EMBED_RIGHT_MARGIN);
+    expect(rightMargin([{ name: 'longPosition' }], 'embed')).toBe(POSITION_RIGHT_MARGIN);
+    const positionNarrow = cappedMargin(POSITION_RIGHT_MARGIN, 390);
+    expect(390 - positionNarrow).toBeGreaterThan(390 / 2);
   });
 });
 
@@ -120,6 +136,12 @@ describe('default contrast', () => {
     for (const theme of ['dark', 'light'] as const) {
       const rect = defaultRectOn(theme);
       expect(contrastRatio(rect.border, rect.background)!).toBeGreaterThanOrEqual(3);
+      const colors = positionColors(theme);
+      const background = theme === 'light' ? '#ffffff' : '#0f1115';
+      expect(contrastRatio(colors.profit, background)!).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(colors.risk, background)!).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(colors.labelProfit, ZONE.pill)!).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(colors.labelRisk, ZONE.pill)!).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -171,6 +193,82 @@ describe('zone labels', () => {
   it('counts indicator value rows when clearing the legend', () => {
     expect(legendRowCount([{ name: 'KANDLE_ZONE_FILLS' }, { name: 'EMA', calcParams: [20, 50, 200] }])).toBe(7);
     expect(legendClearance(7, true)).toBeGreaterThan(118);
+  });
+});
+
+describe('position box reward and risk', () => {
+  it('matches a long box with one intermediate target', () => {
+    const view = positionView({ side: 'long', entry: 46010, target: 46820, stop: 45840, steps: [{ price: 46400 }] });
+    expect(view.risk).toBe(170);
+    expect(view.rr).toBeCloseTo(4.7647, 3);
+    expect(view.targetName).toBe('TP2');
+    expect(view.steps[0]).toMatchObject({ price: 46400, label: 'TP1' });
+    expect(levelLabel('TP1', formatPrice(46400, 2), view.steps[0].pct, view.steps[0].r)).toBe('TP1: 46,400 (+0.85% · +2.29R)');
+    expect(levelLabel('Stop', formatPrice(45840, 2), view.stopPct, -1, true)).toBe('Stop: 45,840 (-0.37% · -1.00R)');
+    expect(summaryText('BTC LONG', 'long', formatPrice(46010, 2), view.rr)).toBe('BTC LONG · 46,010 · R:R 4.76');
+  });
+
+  it('matches a short box and names the final target from the step count', () => {
+    const view = positionView({ side: 'short', entry: 58.6, target: 57.62, stop: 58.9, steps: [{ price: 58.16 }, { price: 58.9 }] });
+    expect(view.steps.map((step) => step.price)).toEqual([58.16]);
+    expect(view.targetName).toBe('TP2');
+    expect(view.stopPct).toBeCloseTo(-0.5119, 3);
+    expect(levelLabel('Stop', formatPrice(58.9, 2), view.stopPct, -1, true)).toBe('Stop: 58.90 (-0.51% · -1.00R)');
+  });
+});
+
+describe('take-profit steps', () => {
+  it('drops steps outside the entry-to-target span, sorts nearest first and caps at 8', () => {
+    const steps = [{ price: 110 }, { price: 100 }, { price: 130 }, { price: 105 }, { price: 101 }, { price: 102 }, { price: 103 }, { price: 104 }, { price: 106 }, { price: 107 }, { price: 108 }];
+    const kept = takeProfitSteps(100, 120, steps);
+    expect(kept.map((step) => step.price)).toEqual([101, 102, 103, 104, 105, 106, 107, 108]);
+  });
+});
+
+describe('label placement', () => {
+  it('picks the side with fewer candles covering the price', () => {
+    const candles = [
+      { timestamp: 0, high: 12, low: 8 },
+      { timestamp: 10, high: 12, low: 8 },
+      { timestamp: 90, high: 3, low: 1 },
+    ];
+    expect(labelSide(candles, 0, 100, 10, 'auto', 1)).toBe('right');
+    expect(labelSide(candles, 0, 100, 2, 'auto', 1)).toBe('left');
+  });
+});
+
+describe('placing a position from the toolbar', () => {
+  it('drops a long box at the click, 24 bars wide, with the target twice the stop', () => {
+    const span = positionSpan({ timestamp: 1_000, dataIndex: 10, value: 100 }, 'long', 60_000);
+    expect(span).toEqual([
+      { timestamp: 1_000, dataIndex: 10, value: 100 },
+      { timestamp: 1_000 + 60_000 * POSITION_SPAN_BARS, dataIndex: 10 + POSITION_SPAN_BARS, value: 100 * (1 + POSITION_RISK_FRACTION * POSITION_REWARD_R) },
+      { timestamp: 1_000 + 60_000 * POSITION_SPAN_BARS, dataIndex: 10 + POSITION_SPAN_BARS, value: 100 * (1 - POSITION_RISK_FRACTION) },
+    ]);
+  });
+
+  it('mirrors the zones for a short and keeps handles on their own side of entry', () => {
+    const span = positionSpan({ timestamp: 5_000, value: 50 }, 'short', Number.NaN);
+    expect(span?.[1].value).toBe(50 * (1 - POSITION_RISK_FRACTION * POSITION_REWARD_R));
+    expect(span?.[2].value).toBe(50 * (1 + POSITION_RISK_FRACTION));
+    expect(fittedRisk(100, 90, 110, 'short')).toBeCloseTo(fittedRisk(100, 90, 110, 'long'), 8);
+    expect(barMsOf({ barMs: 300_000 })).toBe(300_000);
+    const points = [
+      { timestamp: 1, dataIndex: 1, value: 10 },
+      { timestamp: 8, dataIndex: 8, value: 12 },
+      { timestamp: 4, dataIndex: 4, value: 9 },
+    ];
+    constrainPosition(points, 0, 'long');
+    expect(points[1].value).toBe(12);
+    expect(points[2].value).toBe(9);
+    points[1].value = 9;
+    constrainPosition(points, 1, 'long');
+    expect(points[1].value).toBeGreaterThan(10);
+    expect(points[2].timestamp).toBe(points[1].timestamp);
+    points[0].value = 13;
+    constrainPosition(points, 0, 'long');
+    expect(points[1].value).toBeGreaterThan(13);
+    expect(points[2].value).toBeLessThan(13);
   });
 });
 

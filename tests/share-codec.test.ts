@@ -55,6 +55,16 @@ describe('share links: round trips', () => {
     expect(back.chart.drawings).toEqual(drawings);
   });
 
+  it('keep a position box with intermediate targets', async () => {
+    const style = { align: 'auto' as const, tps: [{ price: 46400, label: 'TP1' }], targetLabel: 'TP2' };
+    const drawings = [
+      { name: 'longPosition', points: [{ timestamp: T0, value: 46010 }, { timestamp: T0 + H, value: 46820 }, { timestamp: T0 + H, value: 45840 }], text: 'LONG', style },
+    ];
+    const chart = pickShared(snapshot({ drawings }), DEFAULT_INCLUDE).chart;
+    const back = await roundTrip(chart);
+    expect(back.chart.drawings).toEqual(drawings);
+  });
+
   it('reads a two-element tuple, a text tuple and a style tuple from older links', () => {
     const { chart, notes } = parseShared({
       ...base,
@@ -99,6 +109,7 @@ describe('share links: round trips', () => {
         ['rectangle', [T0, 14, T0 + H, 15]],
       ],
     });
+    expect(chart.drawings?.every((d) => d.style === undefined)).toBe(true);
     expect(notes).toEqual([]);
     expect(chart.drawings).toEqual([
       { name: 'segment', points: [{ timestamp: T0, value: 10 }, { timestamp: T0 + H, value: 12 }] },
@@ -291,6 +302,7 @@ describe('share links: hostile input', () => {
     expect(bad({ d: [['textNote', [T0, 1], { html: '<img>' }]] })).toThrow(/note/);
     expect(bad({ d: [['segment', [T0, 1, T0 + H, 2], { c: 'red; }' }]] })).toThrow(/colour/);
     expect(bad({ d: [['segment', [T0, 1, T0 + H, 2], null, { ls: 'wavy' }]] })).toThrow(/line style/);
+    expect(bad({ d: [['longPosition', [T0, 1, T0 + H, 2, T0 + H, 3], null, { tps: Array.from({ length: 9 }, () => ({ price: 1.5 })) }]] })).toThrow(/8 take-profit/);
     expect(bad({ x: [{ c: 42 }] })).toThrow(/a script must be text/);
     expect(bad({ x: [{ c: '   ' }] })).toThrow(/empty/);
     expect(bad({ x: ['plot(close)'] })).toThrow(/must be an object/);

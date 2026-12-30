@@ -14,7 +14,7 @@
  *   i  [[indicator name, [params]], ...]                     indicators
  *   c  [[source id, symbol], ...]  compared symbols, keyless sources only   indicators
  *   d  [[overlay name, [time, price, time, price, ...], text?, style?], ...]   drawings
- *      style, when present, is { c, fc, ls, side, align, ox, oy }.
+ *      style, when present, is { c, fc, ls, side, align, ox, oy, tps, targetLabel }.
  *      A style with no text is the third element. Older 2- and 3-element tuples still read.
  *   x  [{ c: source code, i?: { input title: value }, g?: strategy settings }, ...]   scripts
  *   l  { n: 1 | 2 | 4, y: [crosshair, timeframe, symbol] as 0 or 1,
