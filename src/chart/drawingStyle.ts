@@ -58,6 +58,16 @@ function choice<T extends string>(value: unknown, options: readonly T[], what: s
   throw new Error(`${what} must be one of ${options.join(', ')}`);
 }
 
+/**
+ * Older links used `above` and `below` for a rectangle label. Those are not horizontal
+ * sides, so they become `auto`. Any other unrecognised value also becomes `auto`, so one
+ * stale field does not reject the whole link or layout.
+ */
+function labelSideOf(value: unknown): LabelAlign {
+  if (value === 'left' || value === 'right' || value === 'auto') return value;
+  return 'auto';
+}
+
 function offsetOf(value: unknown, what: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < -MAX_OFFSET || value > MAX_OFFSET) {
     throw new Error(`${what} must be a number from -${MAX_OFFSET} to ${MAX_OFFSET}`);
@@ -75,8 +85,8 @@ export function parseDrawingStyle(raw: unknown): DrawingStyle | undefined {
   if (has(raw, 'c')) style.c = colorOf(raw.c, 'a drawing colour');
   if (has(raw, 'fc')) style.fc = colorOf(raw.fc, 'a drawing fill');
   if (has(raw, 'ls')) style.ls = choice(raw.ls, LINE_DASHES, 'a line style');
-  if (has(raw, 'side')) style.side = choice(raw.side, LABEL_ALIGNS, 'a label side');
-  if (has(raw, 'align')) style.align = choice(raw.align, LABEL_ALIGNS, 'a label alignment');
+  if (has(raw, 'side')) style.side = labelSideOf(raw.side);
+  if (has(raw, 'align')) style.align = labelSideOf(raw.align);
   if (has(raw, 'ox')) style.ox = offsetOf(raw.ox, 'a label offset');
   if (has(raw, 'oy')) style.oy = offsetOf(raw.oy, 'a label offset');
   return Object.keys(style).length > 0 ? style : undefined;

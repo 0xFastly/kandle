@@ -72,6 +72,23 @@ describe('share links: round trips', () => {
     ]);
   });
 
+  it('opens an older rectangle link whose label side is above, below or unknown', () => {
+    const { chart, notes } = parseShared({
+      ...base,
+      d: [
+        ['rectangle', [T0, 4, T0 + H, 5], 'FVG', { c: '#14b8a6', side: 'above' }],
+        ['rectangle', [T0, 6, T0 + H, 7], null, { fc: 'rgba(20, 184, 166, 0.18)', side: 'below' }],
+        ['rectangle', [T0, 8, T0 + H, 9], 'Zone', { side: 'beside' }],
+      ],
+    });
+    expect(notes).toEqual([]);
+    expect(chart.drawings).toEqual([
+      { name: 'rectangle', points: [{ timestamp: T0, value: 4 }, { timestamp: T0 + H, value: 5 }], text: 'FVG', style: { c: '#14b8a6', side: 'auto' } },
+      { name: 'rectangle', points: [{ timestamp: T0, value: 6 }, { timestamp: T0 + H, value: 7 }], style: { fc: 'rgba(20, 184, 166, 0.18)', side: 'auto' } },
+      { name: 'rectangle', points: [{ timestamp: T0, value: 8 }, { timestamp: T0 + H, value: 9 }], text: 'Zone', style: { side: 'auto' } },
+    ]);
+  });
+
   it('still opens a share link written before drawing styles existed', () => {
     const { chart, notes } = parseShared({
       ...base,

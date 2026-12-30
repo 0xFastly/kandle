@@ -61,6 +61,24 @@ describe('LayoutStore', () => {
     expect(storage.getItem(store.drawingsKey('binance', 'BTCUSDT'))).toBeNull();
   });
 
+  it('keeps a saved drawing whose label side is above, below or unknown', () => {
+    const storage = new MemoryStorage();
+    const store = new LayoutStore(storage, 'test');
+    storage.setItem(
+      store.drawingsKey('binance', 'BTCUSDT'),
+      JSON.stringify([
+        { name: 'rectangle', points: [{ timestamp: 1, value: 10 }, { timestamp: 2, value: 12 }], text: 'FVG', style: { c: '#14b8a6', side: 'above' } },
+        { name: 'rectangle', points: [{ timestamp: 3, value: 11 }, { timestamp: 4, value: 13 }], style: { side: 'below' } },
+        { name: 'rectangle', points: [{ timestamp: 5, value: 9 }, { timestamp: 6, value: 14 }], style: { align: 'beside' } },
+      ]),
+    );
+    expect(store.loadDrawings('binance', 'BTCUSDT')).toEqual([
+      { name: 'rectangle', points: [{ timestamp: 1, value: 10 }, { timestamp: 2, value: 12 }], text: 'FVG', style: { c: '#14b8a6', side: 'auto' } },
+      { name: 'rectangle', points: [{ timestamp: 3, value: 11 }, { timestamp: 4, value: 13 }], style: { side: 'auto' } },
+      { name: 'rectangle', points: [{ timestamp: 5, value: 9 }, { timestamp: 6, value: 14 }], style: { align: 'auto' } },
+    ]);
+  });
+
   it('still loads drawings saved before styles existed', () => {
     const storage = new MemoryStorage();
     const store = new LayoutStore(storage, 'test');

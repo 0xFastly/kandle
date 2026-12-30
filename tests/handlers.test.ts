@@ -263,6 +263,24 @@ describe('bridge handlers', () => {
     expect(state.drawings[0].style).toEqual(style);
   });
 
+  it('accepts an older above, below or unknown label side and stores auto', async () => {
+    const { handlers, env } = setup();
+    for (const side of ['above', 'below', 'beside']) {
+      await call(handlers, 'draw', {
+        type: 'rectangle',
+        points: [{ time: T0, price: 100 }, { time: T0 + H, price: 110 }],
+        text: 'FVG',
+        style: { c: '#14b8a6', side },
+      });
+      expect(env.draw).toHaveBeenLastCalledWith(
+        'rectangle',
+        [{ timestamp: T0, value: 100 }, { timestamp: T0 + H, value: 110 }],
+        'FVG',
+        { c: '#14b8a6', side: 'auto' },
+      );
+    }
+  });
+
   it('gives the agent only a little drawing text, marked as untrusted', async () => {
     const { handlers, main } = setup();
     expect((await call(handlers, 'get_chart_state')).untrusted_text).toBeUndefined();

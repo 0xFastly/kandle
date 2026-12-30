@@ -75,8 +75,8 @@ const drawingStyle = z
     c: z.string().regex(COLOUR, 'c must be a hex, rgb, hsl or named colour').optional().describe('Stroke, line and label colour'),
     fc: z.string().regex(COLOUR, 'fc must be a hex, rgb, hsl or named colour').optional().describe('Fill colour'),
     ls: z.enum(['solid', 'dashed', 'dotted']).optional().describe('Line style'),
-    side: z.enum(['left', 'right', 'auto']).optional().describe('Label side. align wins when both are set'),
-    align: z.enum(['left', 'right', 'auto']).optional().describe('Label side. auto uses the side of the box with fewer candles'),
+    side: z.string().max(40).optional().describe('Label side. left, right or auto. Older above/below values and anything else become auto. align wins when both are set'),
+    align: z.string().max(40).optional().describe('Label side. left, right or auto. Older above/below values and anything else become auto'),
     ox: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, horizontal'),
     oy: z.number().finite().min(-500).max(500).optional().describe('Label offset in pixels, vertical'),
   })

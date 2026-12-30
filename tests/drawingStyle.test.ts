@@ -58,6 +58,14 @@ describe('drawing style', () => {
     expect(looksLikeStyle({ html: '<img>' })).toBe(false);
     expect(() => parseDrawingStyle({ ls: 'wavy' })).toThrow(/line style/);
   });
+
+  it('maps older above and below label sides to auto, and does the same for an unknown side', () => {
+    expect(parseDrawingStyle({ c: '#14b8a6', side: 'above' })).toEqual({ c: '#14b8a6', side: 'auto' });
+    expect(parseDrawingStyle({ c: '#14b8a6', side: 'below' })).toEqual({ c: '#14b8a6', side: 'auto' });
+    expect(parseDrawingStyle({ c: '#14b8a6', align: 'above' })).toEqual({ c: '#14b8a6', align: 'auto' });
+    expect(parseDrawingStyle({ side: 'beside' })).toEqual({ side: 'auto' });
+    expect(parseDrawingStyle({ align: 3 })).toEqual({ align: 'auto' });
+  });
 });
 
 describe('label placement', () => {
