@@ -525,12 +525,23 @@ export function constrainPosition(points: AnchorPoint[], movedIndex: number, sid
   const e = entry.value;
   if (e === undefined || !Number.isFinite(e) || e === 0) return;
   const tick = Math.max(Math.abs(e) * 1e-6, 1e-8);
+  if (movedIndex === 0) {
+    // Keep the entry between the stop and the target without moving those handles.
+    if (side === 'long') {
+      if (target.value !== undefined && e >= target.value) entry.value = target.value - tick;
+      if (stop.value !== undefined && (entry.value ?? e) <= stop.value) entry.value = stop.value + tick;
+    } else {
+      if (target.value !== undefined && e <= target.value) entry.value = target.value + tick;
+      if (stop.value !== undefined && (entry.value ?? e) >= stop.value) entry.value = stop.value - tick;
+    }
+    return;
+  }
   if (side === 'long') {
-    if (target.value !== undefined && target.value <= e) target.value = e + tick;
-    if (stop.value !== undefined && stop.value >= e) stop.value = e - tick;
+    if (movedIndex === 1 && target.value !== undefined && target.value <= e) target.value = e + tick;
+    if (movedIndex === 2 && stop.value !== undefined && stop.value >= e) stop.value = e - tick;
   } else {
-    if (target.value !== undefined && target.value >= e) target.value = e - tick;
-    if (stop.value !== undefined && stop.value <= e) stop.value = e + tick;
+    if (movedIndex === 1 && target.value !== undefined && target.value >= e) target.value = e - tick;
+    if (movedIndex === 2 && stop.value !== undefined && stop.value <= e) stop.value = e + tick;
   }
 }
 

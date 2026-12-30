@@ -126,7 +126,7 @@ describe('embed price range and margin', () => {
     expect(cappedMargin(EMBED_RIGHT_MARGIN, 1280)).toBe(EMBED_RIGHT_MARGIN);
     expect(rightMargin([{ name: 'longPosition' }], 'embed')).toBe(POSITION_RIGHT_MARGIN);
     const positionNarrow = cappedMargin(POSITION_RIGHT_MARGIN, 390);
-    expect(390 - positionNarrow).toBeGreaterThan(390 / 2);
+    expect(390 - positionNarrow).toBeGreaterThan(390 * 0.7);
   });
 });
 
@@ -265,10 +265,14 @@ describe('placing a position from the toolbar', () => {
     constrainPosition(points, 1, 'long');
     expect(points[1].value).toBeGreaterThan(10);
     expect(points[2].timestamp).toBe(points[1].timestamp);
+    const heldTarget = points[1].value;
+    const heldStop = points[2].value;
     points[0].value = 13;
     constrainPosition(points, 0, 'long');
-    expect(points[1].value).toBeGreaterThan(13);
-    expect(points[2].value).toBeLessThan(13);
+    expect(points[1].value).toBe(heldTarget);
+    expect(points[2].value).toBe(heldStop);
+    expect(points[0].value).toBeLessThan(heldTarget!);
+    expect(points[0].value).toBeGreaterThan(heldStop!);
   });
 });
 

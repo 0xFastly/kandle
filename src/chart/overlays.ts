@@ -183,7 +183,7 @@ function horizontalFigures({ coordinates, overlay, bounding, chart, yAxis }: Fig
 }
 
 function measure(text: string, size: number): number {
-  return Math.ceil(text.length * size * 0.56);
+  return Math.ceil(text.length * size * 0.62);
 }
 
 function boxRect(x1: number, y1: number, x2: number, y2: number, color: string, stroke: boolean): OverlayFigure {
@@ -251,24 +251,25 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   }
   labels.push({ id: 'target', y: targetC.y, text: levelLabel(view.targetName, price(target), view.targetPct, view.rr), color: colors.labelProfit, price: target });
   labels.push({ id: 'stop', y: stopC.y, text: levelLabel('Stop', price(stop), view.stopPct, -1, true), color: colors.labelRisk, price: stop });
-  const placed = placeLineLabels(labels.map((item) => ({ id: item.id, y: item.y })), 16, 3);
+  const summary = summaryText(ext.text ?? '', side, price(entry), view.rr);
+  labels.push({ id: 'entry', y: entryC.y, text: summary, color: ZONE.pillText, price: entry });
+  const placed = placeLineLabels(labels.map((item) => ({ id: item.id, y: item.y })), 18, 3);
 
   for (const step of view.steps) {
     const y = yOf(step.price);
     figures.push(levelLine(left, right, y, profit));
   }
   for (const item of labels) {
-    const where = labelSide(candles, start, end, item.price, align, band);
-    const labelTop = (placed.get(item.id) ?? item.y - 16) + oy;
-    if (where === 'right') figures.push(textFig(right - 8 + ox, labelTop, item.text, 'right', 'top', item.color, ZONE.pill));
-    else figures.push(textFig(left + 8 + ox, labelTop, item.text, 'left', 'top', item.color, ZONE.pill));
+    const where = item.id === 'entry' ? 'right' : labelSide(candles, start, end, item.price, align, band);
+    const labelTop = Math.min(bounding.height - 20, Math.max(2, (placed.get(item.id) ?? item.y - 18) + oy));
+    const width = measure(item.text, 12) + 16;
+    if (where === 'right') {
+      const x = Math.min(bounding.width - 4, Math.max(width + 4, right - 8)) + ox;
+      figures.push(textFig(x, labelTop, item.text, 'right', 'top', item.color, ZONE.pill));
+    } else {
+      figures.push(textFig(left + 8 + ox, labelTop, item.text, 'left', 'top', item.color, ZONE.pill));
+    }
   }
-
-  const summary = summaryText(ext.text ?? '', side, price(entry), view.rr);
-  const pillWidth = measure(summary, 12) + 16;
-  let pillX = right + 10;
-  if (pillX + pillWidth > bounding.width - 4) pillX = Math.max(right + 8, bounding.width - pillWidth - 4);
-  figures.push(textFig(pillX + ox, entryC.y + oy, summary, 'left', 'middle', ZONE.pillText, ZONE.pill));
   return figures;
 }
 
