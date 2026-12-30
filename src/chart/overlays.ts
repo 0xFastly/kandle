@@ -264,7 +264,9 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   }
   for (const item of labels) {
     const where = compact || item.id === 'entry' ? (compact ? 'left' : 'right') : labelSide(candles, start, end, item.price, align, band);
-    const labelTop = Math.min(bounding.height - 20, Math.max(2, (placed.get(item.id) ?? item.y - 18) + oy));
+    let labelTop = (placed.get(item.id) ?? item.y - 18) + oy;
+    if (labelTop < 36) labelTop = item.y + 4 + oy;
+    labelTop = Math.min(bounding.height - 20, Math.max(2, labelTop));
     const width = measure(item.text, 12) + 16;
     if (where === 'right') {
       const x = Math.min(bounding.width - 4, Math.max(width + 4, right - 8)) + ox;
