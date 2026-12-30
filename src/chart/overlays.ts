@@ -263,7 +263,7 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
     figures.push(levelLine(left, right, y, profit));
   }
   for (const item of labels) {
-    const where = item.id === 'entry' ? 'right' : labelSide(candles, start, end, item.price, align, band);
+    const where = compact || item.id === 'entry' ? (compact ? 'left' : 'right') : labelSide(candles, start, end, item.price, align, band);
     const labelTop = Math.min(bounding.height - 20, Math.max(2, (placed.get(item.id) ?? item.y - 18) + oy));
     const width = measure(item.text, 12) + 16;
     if (where === 'right') {
