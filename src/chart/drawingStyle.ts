@@ -198,7 +198,8 @@ export function rightMargin(drawings: readonly { name: string; text?: string; st
 /** Shrinks a margin on a narrow pane so the candles keep more than half the width. */
 export function cappedMargin(want: number, paneWidth: number): number {
   if (!Number.isFinite(paneWidth) || paneWidth <= 0) return want;
-  return Math.min(want, Math.max(48, Math.floor(paneWidth * 0.46)));
+  const cap = paneWidth < 480 ? 0.28 : 0.46;
+  return Math.min(want, Math.max(48, Math.floor(paneWidth * cap)));
 }
 
 export interface LineLabel {

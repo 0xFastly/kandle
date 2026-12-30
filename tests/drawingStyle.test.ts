@@ -96,7 +96,7 @@ describe('embed price range and margin', () => {
     expect(cappedMargin(210, 0)).toBe(210);
     const narrow = cappedMargin(EMBED_RIGHT_MARGIN, 390);
     expect(narrow).toBeLessThan(EMBED_RIGHT_MARGIN);
-    expect(390 - narrow).toBeGreaterThan(390 / 2);
+    expect(390 - narrow).toBeGreaterThan(390 * 0.7);
     expect(cappedMargin(EMBED_RIGHT_MARGIN, 1280)).toBe(EMBED_RIGHT_MARGIN);
   });
 });
