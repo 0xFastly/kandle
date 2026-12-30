@@ -245,12 +245,15 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
     return Number.isFinite(y) ? y : entryC.y;
   };
 
+  const compact = bounding.width < 520;
   const labels: Array<{ id: string; y: number; text: string; color: string; price: number }> = [];
   for (const step of view.steps) {
-    labels.push({ id: step.label, y: yOf(step.price), text: levelLabel(step.label, price(step.price), step.pct, step.r), color: profit, price: step.price });
+    labels.push({ id: step.label, y: yOf(step.price), text: compact ? `${step.label}: ${price(step.price)}` : levelLabel(step.label, price(step.price), step.pct, step.r), color: profit, price: step.price });
   }
-  labels.push({ id: 'target', y: targetC.y, text: levelLabel(view.targetName, price(target), view.targetPct, view.rr), color: colors.labelProfit, price: target });
-  labels.push({ id: 'stop', y: stopC.y, text: levelLabel('Stop', price(stop), view.stopPct, -1, true), color: colors.labelRisk, price: stop });
+  const targetText = compact ? `${view.targetName}: ${price(target)}` : levelLabel(view.targetName, price(target), view.targetPct, view.rr);
+  const stopText = compact ? `Stop: ${price(stop)}` : levelLabel('Stop', price(stop), view.stopPct, -1, true);
+  labels.push({ id: 'target', y: targetC.y, text: targetText, color: colors.labelProfit, price: target });
+  labels.push({ id: 'stop', y: stopC.y, text: stopText, color: colors.labelRisk, price: stop });
   const summary = summaryText(ext.text ?? '', side, price(entry), view.rr);
   labels.push({ id: 'entry', y: entryC.y, text: summary, color: ZONE.pillText, price: entry });
   const placed = placeLineLabels(labels.map((item) => ({ id: item.id, y: item.y })), 18, 3);

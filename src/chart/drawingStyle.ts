@@ -524,7 +524,7 @@ export function constrainPosition(points: AnchorPoint[], movedIndex: number, sid
   }
   const e = entry.value;
   if (e === undefined || !Number.isFinite(e) || e === 0) return;
-  const tick = Math.max(Math.abs(e) * 1e-6, 1e-8);
+  const tick = Math.max(Math.abs(e) * 0.001, 1e-8);
   if (movedIndex === 0) {
     // Keep the entry between the stop and the target without moving those handles.
     if (side === 'long') {
