@@ -7,6 +7,7 @@ import {
   readExtend,
   type LineLabel,
 } from './drawingStyle';
+import { chartCanvasTone } from './drawingStyle';
 import { DEFAULT_RECT, ZONE, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
 
 export interface DrawingTool {
@@ -201,7 +202,7 @@ export function registerCustomOverlays(): void {
       const y = Math.min(a.y, b.y);
       const width = Math.abs(b.x - a.x);
       const height = Math.abs(b.y - a.y);
-      const border = rectBorder(ext.style);
+      const border = rectBorder(ext.style, chartCanvasTone(chart));
       const dash = lineFigureStyle(ext.style?.ls);
       const figures: OverlayFigure[] = [];
       if (!zoneFillsActive(chart)) {

@@ -322,3 +322,53 @@ export function contrastRatio(a: string, b: string): number | null {
   const [hi, lo] = la > lb ? [la, lb] : [lb, la];
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Luminance of a hex, rgb() or rgba() colour. Transparent colours return null. */
+export function cssLuminance(color: string): number | null {
+  const hex = hexLuminance(color);
+  if (hex !== null) return hex;
+  const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*([0-9.]+))?\s*\)$/.exec(color.trim());
+  if (!rgb) return null;
+  if (rgb[4] !== undefined && Number(rgb[4]) === 0) return null;
+  const channel = (n: number) => {
+    const v = n / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(Number(rgb[1])) + 0.7152 * channel(Number(rgb[2])) + 0.0722 * channel(Number(rgb[3]));
+}
+
+/** Dark or light from a background colour. Unknown colours fall back to the page theme. */
+export function toneFromBackground(color: string | null | undefined): ChartTheme {
+  const lum = color ? cssLuminance(color) : null;
+  if (lum === null) return chartTheme();
+  return lum < 0.45 ? 'dark' : 'light';
+}
+
+type CanvasHost = {
+  getDom?: (paneId?: string, position?: 'root' | 'main' | 'yAxis') => HTMLElement | null;
+};
+
+/**
+ * Tone of the chart canvas itself. The app theme is only a fallback: a light page can
+ * still show a dark chart, and fills have to follow the canvas they sit on.
+ */
+export function chartCanvasTone(chart?: CanvasHost | null): ChartTheme {
+  if (typeof getComputedStyle !== 'function') return chartTheme();
+  try {
+    const start = chart?.getDom?.('candle_pane', 'main') ?? chart?.getDom?.() ?? null;
+    let node: HTMLElement | null = start;
+    while (node) {
+      const bg = getComputedStyle(node).backgroundColor;
+      const lum = cssLuminance(bg);
+      if (lum !== null) return lum < 0.45 ? 'dark' : 'light';
+      node = node.parentElement;
+    }
+    if (typeof document !== 'undefined') {
+      const token = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      if (token) return toneFromBackground(token);
+    }
+  } catch {
+    // Headless tests have no canvas; the page theme is the fallback.
+  }
+  return chartTheme();
+}

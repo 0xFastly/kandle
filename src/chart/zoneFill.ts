@@ -5,7 +5,7 @@
  * and labels afterwards.
  */
 import { registerIndicator, type Chart } from 'klinecharts';
-import { chartTheme, readExtend, type DrawingStyle } from './drawingStyle';
+import { chartCanvasTone, chartTheme, readExtend, type ChartTheme, type DrawingStyle } from './drawingStyle';
 
 export const ZONE_FILLS = 'KANDLE_ZONE_FILLS';
 const DRAWINGS = 'drawings';
@@ -26,13 +26,13 @@ export function rectFill(style?: DrawingStyle): string {
   return style?.fc ?? DEFAULT_RECT.fill;
 }
 
-export function rectBorder(style?: DrawingStyle): string {
+export function rectBorder(style?: DrawingStyle, tone: ChartTheme = chartCanvasTone()): string {
   if (style?.c) return style.c;
-  return chartTheme() === 'light' ? '#1d4ed8' : DEFAULT_RECT.border;
+  return tone === 'light' ? '#1d4ed8' : DEFAULT_RECT.border;
 }
 
-/** Default rectangle colours used on each theme, for contrast checks. */
-export function defaultRectOn(theme: 'dark' | 'light' = chartTheme()): { fill: string; border: string; background: string } {
+/** Default rectangle colours used on each canvas tone, for contrast checks. */
+export function defaultRectOn(theme: ChartTheme = chartTheme()): { fill: string; border: string; background: string } {
   return {
     fill: DEFAULT_RECT.fill,
     border: theme === 'light' ? '#1d4ed8' : DEFAULT_RECT.border,

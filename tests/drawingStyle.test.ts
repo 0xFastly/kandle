@@ -6,7 +6,9 @@ import {
   cappedMargin,
   chartFontPatch,
   contrastRatio,
+  cssLuminance,
   fitPriceRange,
+  toneFromBackground,
   formatPrice,
   looksLikeStyle,
   parseDrawingStyle,
@@ -116,6 +118,15 @@ describe('default contrast', () => {
       const rect = defaultRectOn(theme);
       expect(contrastRatio(rect.border, rect.background)!).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('chooses the canvas tone from the background colour, not the page theme', () => {
+    expect(toneFromBackground('#0f1115')).toBe('dark');
+    expect(toneFromBackground('rgb(15, 17, 21)')).toBe('dark');
+    expect(toneFromBackground('#ffffff')).toBe('light');
+    expect(cssLuminance('rgba(0, 0, 0, 0)')).toBeNull();
+    expect(defaultRectOn(toneFromBackground('#0f1115')).border).toBe('#2f80ed');
+    expect(defaultRectOn(toneFromBackground('#ffffff')).border).toBe('#1d4ed8');
   });
 });
 
