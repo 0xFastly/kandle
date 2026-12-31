@@ -22,8 +22,12 @@ export const DEFAULT_RECT = {
   border: '#2f80ed',
 } as const;
 
-export function rectFill(style?: DrawingStyle): string {
-  return style?.fc ?? DEFAULT_RECT.fill;
+/** Stronger default fill on a light canvas, where the dark-canvas wash is too pale to see. */
+export const LIGHT_RECT_FILL = 'rgba(29, 78, 216, 0.34)';
+
+export function rectFill(style?: DrawingStyle, tone: ChartTheme = chartCanvasTone()): string {
+  if (style?.fc) return style.fc;
+  return tone === 'light' ? LIGHT_RECT_FILL : DEFAULT_RECT.fill;
 }
 
 export function rectBorder(style?: DrawingStyle, tone: ChartTheme = chartCanvasTone()): string {
@@ -34,7 +38,7 @@ export function rectBorder(style?: DrawingStyle, tone: ChartTheme = chartCanvasT
 /** Default rectangle colours used on each canvas tone, for contrast checks. */
 export function defaultRectOn(theme: ChartTheme = chartTheme()): { fill: string; border: string; background: string } {
   return {
-    fill: DEFAULT_RECT.fill,
+    fill: theme === 'light' ? LIGHT_RECT_FILL : DEFAULT_RECT.fill,
     border: theme === 'light' ? '#1d4ed8' : DEFAULT_RECT.border,
     background: theme === 'light' ? '#ffffff' : '#0f1115',
   };
@@ -70,7 +74,7 @@ function drawZoneFills({ ctx, chart }: { ctx: CanvasRenderingContext2D; chart: C
     if (overlay.name === 'rectangle' && points.length >= 2) {
       const a = toPixel(chart, points[0]?.timestamp, points[0]?.value);
       const b = toPixel(chart, points[1]?.timestamp, points[1]?.value);
-      if (a && b) fillBox(ctx, a.x, a.y, b.x, b.y, rectFill(style));
+      if (a && b) fillBox(ctx, a.x, a.y, b.x, b.y, rectFill(style, chartCanvasTone(chart)));
     }
   }
   return true;

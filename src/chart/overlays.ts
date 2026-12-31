@@ -1,7 +1,10 @@
 import { registerOverlay, type OverlayFigure } from 'klinecharts';
 import {
   CHART_FONT,
+  fitZoneLabel,
   formatPrice,
+  legendClearance,
+  legendRowCount,
   lineFigureStyle,
   placeLineLabels,
   readExtend,
@@ -85,6 +88,18 @@ function textStyle(color: string, background = 'transparent', size = 12) {
   };
 }
 
+function measureLabel(text: string, size: number): number {
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.font = `${size}px ${CHART_FONT}`;
+      return ctx.measureText(text).width;
+    }
+  }
+  return text.length * size * 0.62;
+}
+
 function textFig(x: number, y: number, text: string, align: 'left' | 'right' | 'center', baseline: 'top' | 'middle' | 'bottom', color: string, background = 'transparent', size = 12): OverlayFigure {
   return {
     type: 'text',
@@ -108,7 +123,7 @@ interface FigureHost {
     getStyles: () => { overlay: { line: { color: string } } };
     getSymbol: () => { pricePrecision?: number } | null;
     getOverlays: (filter: { groupId: string }) => FigureHost['overlay'][];
-    getIndicators?: (filter: { name: string }) => unknown[];
+    getIndicators?: (filter?: { name?: string; paneId?: string }) => Array<{ name?: string; calcParams?: unknown[] }>;
   };
   yAxis: { convertToPixel: (value: number) => number } | null;
 }
@@ -194,7 +209,7 @@ export function registerCustomOverlays(): void {
     needDefaultPointFigure: true,
     needDefaultXAxisFigure: true,
     needDefaultYAxisFigure: true,
-    createPointFigures: ({ coordinates, overlay, chart }): OverlayFigure[] => {
+    createPointFigures: ({ coordinates, overlay, chart, bounding }): OverlayFigure[] => {
       if (coordinates.length < 2) return [];
       const [a, b] = coordinates;
       const ext = readExtend(overlay.extendData);
@@ -202,11 +217,12 @@ export function registerCustomOverlays(): void {
       const y = Math.min(a.y, b.y);
       const width = Math.abs(b.x - a.x);
       const height = Math.abs(b.y - a.y);
-      const border = rectBorder(ext.style, chartCanvasTone(chart));
+      const tone = chartCanvasTone(chart);
+      const border = rectBorder(ext.style, tone);
       const dash = lineFigureStyle(ext.style?.ls);
       const figures: OverlayFigure[] = [];
       if (!zoneFillsActive(chart)) {
-        figures.push({ type: 'rect', attrs: { x, y, width, height }, styles: { style: 'fill', color: rectFill(ext.style) } });
+        figures.push({ type: 'rect', attrs: { x, y, width, height }, styles: { style: 'fill', color: rectFill(ext.style, tone) } });
       } else {
         figures.push({ type: 'rect', attrs: { x, y, width, height }, styles: { style: 'fill', color: 'rgba(0,0,0,0)' } });
       }
@@ -217,7 +233,17 @@ export function registerCustomOverlays(): void {
         styles: { style: 'stroke', color: 'transparent', borderColor: border, borderSize: 1, borderStyle: dash.style, borderDashedValue: dash.dashedValue ?? [2, 2] },
       });
       if (ext.text) {
-        figures.push(textFig(x + 8 + (ext.style?.ox ?? 0), y + height / 2 + (ext.style?.oy ?? 0), ext.text, 'left', 'middle', ZONE.pillText, ZONE.pill));
+        const narrow = bounding.width < 520;
+        const legendBottom = legendClearance(legendRowCount(chart.getIndicators?.({ paneId: 'candle_pane' }) ?? []), narrow);
+        const fitted = fitZoneLabel(
+          ext.text,
+          { x, y, width, height },
+          { width: bounding.width, height: bounding.height },
+          legendBottom,
+          measureLabel,
+          { ox: ext.style?.ox, oy: ext.style?.oy },
+        );
+        figures.push(textFig(fitted.x, fitted.y, fitted.text, 'left', 'middle', ZONE.pillText, ZONE.pill, fitted.size));
       }
       return figures;
     },

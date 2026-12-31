@@ -374,3 +374,85 @@ export function chartCanvasTone(chart?: CanvasHost | null): ChartTheme {
   }
   return chartTheme();
 }
+
+/**
+ * Legend rows under the candle pane title: time, OHLC, volume, then one row per plotted
+ * series. An EMA with three lengths draws three value rows, and a narrow chart wraps them.
+ */
+export function legendRowCount(indicators: Array<{ name?: string; calcParams?: unknown[] }>): number {
+  let rows = 4;
+  for (const indicator of indicators) {
+    if (!indicator.name || indicator.name === 'KANDLE_ZONE_FILLS') continue;
+    const params = indicator.calcParams?.length ?? 0;
+    rows += Math.max(1, params);
+  }
+  return rows;
+}
+
+/**
+ * Height of the candle-pane legend, including the OHLC rows and every indicator value row.
+ * Narrow charts use smaller type, but the block is still taller than a fixed offset.
+ */
+export function legendClearance(indicatorRows: number, narrow: boolean): number {
+  const row = narrow ? 18 : 20;
+  const rows = Math.max(4, Math.round(indicatorRows));
+  return 12 + rows * row;
+}
+
+export interface ZoneLabelFit {
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+}
+
+/**
+ * Place a zone label in the visible part of the rectangle. A zone that starts off the
+ * left edge used to draw its label off-screen. Shrink or truncate the text so it stays
+ * inside the pane, and move it below the legend when the zone sits under those rows.
+ */
+export function fitZoneLabel(
+  text: string,
+  zone: { x: number; y: number; width: number; height: number },
+  pane: { width: number; height: number },
+  legendBottom: number,
+  measure: (text: string, size: number) => number,
+  offset: { ox?: number; oy?: number } = {},
+): ZoneLabelFit {
+  const padX = 6;
+  const padY = 3;
+  const visibleLeft = Math.max(2, zone.x);
+  const visibleRight = Math.min(Math.max(visibleLeft + 16, pane.width - 2), zone.x + zone.width);
+  const visibleTop = Math.max(2, zone.y);
+  const visibleBottom = Math.min(pane.height - 2, zone.y + zone.height);
+  const zoneText = Math.max(12, visibleRight - visibleLeft - padX * 2 - 4);
+  const paneText = Math.max(12, pane.width - 8 - padX * 2);
+
+  let size = 12;
+  let shown = text;
+  const fits = (value: string, font: number, limit: number) => measure(value, font) <= limit;
+  // Prefer the zone, but a short visible slice should not erase a label that still fits on the pane.
+  if (!fits(shown, size, zoneText)) size = 10;
+  const limit = fits(shown, size, zoneText) ? zoneText : paneText;
+  if (!fits(shown, size, limit)) {
+    while (shown.length > 1 && !fits(`${shown}…`, size, limit)) shown = shown.slice(0, -1);
+    shown = `${shown.replace(/\s+$/, '')}…`;
+  }
+
+  const labelW = measure(shown, size) + padX * 2;
+  const labelH = size + padY * 2;
+  let x = visibleLeft + 4 + (offset.ox ?? 0);
+  if (x + labelW > pane.width - 2) x = Math.max(2, pane.width - 2 - labelW);
+  if (x < 2) x = 2;
+
+  let y = (visibleTop + Math.max(visibleTop, visibleBottom)) / 2 + (offset.oy ?? 0);
+  const clearY = Math.max(visibleTop, legendBottom) + labelH / 2 + 2;
+  if (y < clearY) y = clearY;
+  if (visibleBottom - visibleTop >= labelH && y + labelH / 2 > visibleBottom && visibleBottom > legendBottom) {
+    y = visibleBottom - labelH / 2;
+  }
+  const minY = labelH / 2 + 2;
+  const maxY = Math.max(minY, pane.height - labelH / 2 - 2);
+  y = Math.min(maxY, Math.max(minY, y));
+  return { text: shown, x, y, size };
+}

@@ -8,15 +8,18 @@ import {
   contrastRatio,
   cssLuminance,
   fitPriceRange,
-  toneFromBackground,
+  fitZoneLabel,
   formatPrice,
+  legendClearance,
+  legendRowCount,
+  toneFromBackground,
   looksLikeStyle,
   parseDrawingStyle,
   placeLineLabels,
   rightMargin,
   type FitRange,
 } from '../src/chart/drawingStyle';
-import { ZONE, defaultRectOn } from '../src/chart/zoneFill';
+import { DEFAULT_RECT, LIGHT_RECT_FILL, ZONE, defaultRectOn, rectFill } from '../src/chart/zoneFill';
 
 vi.mock('klinecharts', () => ({ registerIndicator: vi.fn(), registerOverlay: vi.fn() }));
 
@@ -127,6 +130,47 @@ describe('default contrast', () => {
     expect(cssLuminance('rgba(0, 0, 0, 0)')).toBeNull();
     expect(defaultRectOn(toneFromBackground('#0f1115')).border).toBe('#2f80ed');
     expect(defaultRectOn(toneFromBackground('#ffffff')).border).toBe('#1d4ed8');
+  });
+
+  it('uses a stronger default zone fill on a light canvas and leaves the dark fill unchanged', () => {
+    expect(rectFill(undefined, 'dark')).toBe(DEFAULT_RECT.fill);
+    expect(rectFill(undefined, 'light')).toBe(LIGHT_RECT_FILL);
+    expect(rectFill({ fc: 'rgba(20, 184, 166, 0.18)' }, 'light')).toBe('rgba(20, 184, 166, 0.18)');
+    expect(defaultRectOn('dark').fill).toBe(DEFAULT_RECT.fill);
+    expect(defaultRectOn('light').fill).toBe(LIGHT_RECT_FILL);
+    const alpha = (color: string) => Number(/,\s*([0-9.]+)\)$/.exec(color)?.[1] ?? '1');
+    expect(alpha(LIGHT_RECT_FILL)).toBeGreaterThan(alpha(DEFAULT_RECT.fill));
+  });
+});
+
+describe('zone labels', () => {
+  const measure = (text: string, size: number) => text.length * size * 0.6;
+
+  it('keeps a label on screen when the zone starts left of the pane', () => {
+    const fitted = fitZoneLabel('FVG top', { x: -86, y: 27, width: 140, height: 115 }, { width: 269, height: 675 }, 156, measure);
+    expect(fitted.x).toBeGreaterThanOrEqual(2);
+    expect(fitted.y).toBeGreaterThanOrEqual(156);
+    expect(fitted.text).toBe('FVG top');
+  });
+
+  it('keeps a long label on the pane when the zone is too narrow to hold it', () => {
+    const text = '5m Bull FVG 45,790-45,951';
+    const fitted = fitZoneLabel(text, { x: 154, y: 184, width: 40, height: 42 }, { width: 269, height: 675 }, 156, measure);
+    expect(fitted.text.length).toBeGreaterThan(0);
+    expect(fitted.x).toBeGreaterThanOrEqual(2);
+    expect(fitted.x + measure(fitted.text, fitted.size) + 12).toBeLessThanOrEqual(269);
+    expect(fitted.size).toBeLessThanOrEqual(12);
+  });
+
+  it('truncates a label that cannot fit on the pane', () => {
+    const fitted = fitZoneLabel('5m Bull FVG 45,790-45,951 and a much longer note', { x: 8, y: 200, width: 240, height: 40 }, { width: 180, height: 675 }, 0, measure);
+    expect(fitted.text.endsWith('…')).toBe(true);
+    expect(fitted.x + measure(fitted.text, fitted.size)).toBeLessThanOrEqual(180);
+  });
+
+  it('counts indicator value rows when clearing the legend', () => {
+    expect(legendRowCount([{ name: 'KANDLE_ZONE_FILLS' }, { name: 'EMA', calcParams: [20, 50, 200] }])).toBe(7);
+    expect(legendClearance(7, true)).toBeGreaterThan(118);
   });
 });
 
