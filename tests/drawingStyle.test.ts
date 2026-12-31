@@ -152,6 +152,17 @@ describe('default contrast', () => {
     expect(cssLuminance('rgba(0, 0, 0, 0)')).toBeNull();
     expect(defaultRectOn(toneFromBackground('#0f1115')).border).toBe('#2f80ed');
     expect(defaultRectOn(toneFromBackground('#ffffff')).border).toBe('#1d4ed8');
+    expect(positionColors(toneFromBackground('#0f1115')).profitFill).toBe('rgba(10, 72, 56, 0.55)');
+    expect(positionColors(toneFromBackground('#ffffff')).profitFill).toBe('rgba(11, 122, 90, 0.18)');
+  });
+});
+
+describe('legend clearance', () => {
+  it('covers the OHLC rows and every main-pane indicator row', () => {
+    expect(legendRowCount([{ name: 'KANDLE_ZONE_FILLS' }, { name: 'EMA', calcParams: [20, 50, 200] }])).toBe(7);
+    expect(legendClearance(4, true)).toBe(12 + 4 * 18);
+    expect(legendClearance(7, true)).toBeGreaterThan(118);
+    expect(legendClearance(7, true)).toBe(12 + 7 * 18);
   });
 
   it('uses a stronger default zone fill on a light canvas and leaves the dark fill unchanged', () => {

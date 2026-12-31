@@ -3,6 +3,7 @@ import {
   CHART_FONT,
   barMsOf,
   constrainPosition,
+  chartCanvasTone,
   fitZoneLabel,
   formatPrice,
   labelAlignOf,
@@ -19,7 +20,6 @@ import {
   type AnchorPoint,
   type LineLabel,
 } from './drawingStyle';
-import { chartCanvasTone } from './drawingStyle';
 import { DEFAULT_RECT, ZONE, positionColors, rectBorder, rectFill, registerZoneFills, zoneFillsActive } from './zoneFill';
 
 export interface DrawingTool {
@@ -134,7 +134,8 @@ interface FigureHost {
     getStyles: () => { overlay: { line: { color: string } } };
     getSymbol: () => { pricePrecision?: number } | null;
     getOverlays: (filter: { groupId: string }) => FigureHost['overlay'][];
-    getIndicators?: (filter?: { name?: string; paneId?: string }) => Array<{ name?: string; calcParams?: unknown[] }>;
+    getIndicators?: (filter?: { name?: string; paneId?: string }) => Array<{ name?: string; paneId?: string; calcParams?: unknown[] }>;
+    getDom?: (paneId?: string, position?: 'root' | 'main' | 'yAxis') => HTMLElement | null;
     getDataList: () => Array<{ timestamp: number; high: number; low: number }>;
   };
   yAxis: { convertToPixel: (value: number) => number } | null;
@@ -216,7 +217,7 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   const right = Math.max(entryC.x, targetC.x);
   const precision = chart.getSymbol()?.pricePrecision ?? 2;
   const price = (value: number) => formatPrice(value, precision);
-  const colors = positionColors();
+  const colors = positionColors(chartCanvasTone(chart));
   const profit = ext.style?.c ?? colors.profit;
   const behind = zoneFillsActive(chart);
   const top = Math.min(targetC.y, stopC.y, entryC.y);
@@ -266,7 +267,10 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
     const where = compact || item.id === 'entry' ? (compact ? 'left' : 'right') : labelSide(candles, start, end, item.price, align, band);
     let labelTop = (placed.get(item.id) ?? item.y - 18) + oy;
     if (labelTop < 36) labelTop = item.y + 4 + oy;
-    if (compact && labelTop < 118) labelTop = 118;
+    if (compact) {
+      const clearance = legendClearance(legendRowCount(chart.getIndicators?.({ paneId: 'candle_pane' }) ?? []), true);
+      if (labelTop < clearance) labelTop = clearance;
+    }
     labelTop = Math.min(bounding.height - 20, Math.max(2, labelTop));
     const width = measure(item.text, 12) + 16;
     if (where === 'right') {

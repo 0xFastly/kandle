@@ -24,8 +24,8 @@ export const ZONE = {
   labelRisk: '#ff8b98',
 } as const;
 
-/** Position colours for the current theme. Profit stays green and risk stays red on both sides. */
-export function positionColors(theme: 'dark' | 'light' = chartTheme()) {
+/** Position colours for the chart canvas. Profit stays green and risk stays red on both sides. */
+export function positionColors(theme: ChartTheme = chartCanvasTone()) {
   if (theme === 'light') {
     return {
       profit: '#0b7a5a',
@@ -107,7 +107,7 @@ function drawZoneFills({ ctx, chart }: { ctx: CanvasRenderingContext2D; chart: C
       const b = toPixel(chart, points[1]?.timestamp, points[1]?.value);
       if (a && b) fillBox(ctx, a.x, a.y, b.x, b.y, rectFill(style, chartCanvasTone(chart)));
     } else if (isPositionOverlay(overlay.name) && points.length >= 3) {
-      const colors = positionColors();
+      const colors = positionColors(chartCanvasTone(chart));
       const entry = toPixel(chart, points[0]?.timestamp, points[0]?.value);
       const target = toPixel(chart, points[1]?.timestamp, points[1]?.value);
       const stop = toPixel(chart, points[2]?.timestamp ?? points[1]?.timestamp, points[2]?.value);
