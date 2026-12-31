@@ -257,7 +257,13 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
   labels.push({ id: 'stop', y: stopC.y, text: stopText, color: colors.labelRisk, price: stop });
   const summary = summaryText(ext.text ?? '', side, price(entry), view.rr);
   labels.push({ id: 'entry', y: entryC.y, text: summary, color: ZONE.pillText, price: entry });
-  const placed = placeLineLabels(labels.map((item) => ({ id: item.id, y: item.y })), 18, 3);
+  const clearance = compact ? legendClearance(legendRowCount(chart.getIndicators?.({ paneId: 'candle_pane' }) ?? []), true) : 0;
+  // Separate labels after lifting any that would sit in the legend, so a pushed target
+  // does not land on the entry label.
+  const placed = placeLineLabels(labels.map((item) => {
+    const lifted = compact && item.y - 18 < clearance ? clearance + 18 : item.y;
+    return { id: item.id, y: lifted };
+  }), 18, 3);
 
   for (const step of view.steps) {
     const y = yOf(step.price);
@@ -267,10 +273,7 @@ function positionFigures({ coordinates, overlay, bounding, chart, yAxis }: Figur
     const where = compact || item.id === 'entry' ? (compact ? 'left' : 'right') : labelSide(candles, start, end, item.price, align, band);
     let labelTop = (placed.get(item.id) ?? item.y - 18) + oy;
     if (labelTop < 36) labelTop = item.y + 4 + oy;
-    if (compact) {
-      const clearance = legendClearance(legendRowCount(chart.getIndicators?.({ paneId: 'candle_pane' }) ?? []), true);
-      if (labelTop < clearance) labelTop = clearance;
-    }
+    if (compact && labelTop < clearance) labelTop = clearance;
     labelTop = Math.min(bounding.height - 20, Math.max(2, labelTop));
     const width = measure(item.text, 12) + 16;
     if (where === 'right') {
