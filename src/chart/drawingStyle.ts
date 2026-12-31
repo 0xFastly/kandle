@@ -355,7 +355,9 @@ type CanvasHost = {
 export function chartCanvasTone(chart?: CanvasHost | null): ChartTheme {
   if (typeof getComputedStyle !== 'function') return chartTheme();
   try {
-    const start = chart?.getDom?.('candle_pane', 'main') ?? chart?.getDom?.() ?? null;
+    const start = chart?.getDom?.('candle_pane', 'main')
+      ?? chart?.getDom?.()
+      ?? (typeof document !== 'undefined' ? document.querySelector('.chart-wrap, .chart') : null);
     let node: HTMLElement | null = start;
     while (node) {
       const bg = getComputedStyle(node).backgroundColor;
